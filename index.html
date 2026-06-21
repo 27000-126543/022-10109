@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医美咨询师初诊分诊训练系统</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="logo">
+                <span class="logo-icon">🏥</span>
+                <span class="logo-text">医美分诊训练系统</span>
+            </div>
+            <nav class="main-nav">
+                <button class="nav-btn active" data-module="lobby">案例大厅</button>
+                <button class="nav-btn" data-module="dialogue">情景对话</button>
+                <button class="nav-btn" data-module="profile">资料卡</button>
+                <button class="nav-btn" data-module="triage">分诊选择</button>
+                <button class="nav-btn" data-module="review">错题复盘</button>
+                <button class="nav-btn" data-module="ranking">排行榜</button>
+            </nav>
+            <div class="user-info">
+                <span class="user-name">学员：<span id="playerName">新咨询师</span></span>
+                <span class="user-score">积分：<span id="totalScore">0</span></span>
+            </div>
+        </header>
+
+        <main class="app-main">
+            <section id="module-lobby" class="module active">
+                <div class="module-header">
+                    <h2>📋 案例大厅</h2>
+                    <p class="module-desc">选择顾客案例开始分诊训练，每位顾客都有独特的背景和隐藏风险</p>
+                    <div class="lobby-filters">
+                        <select id="caseFilter">
+                            <option value="all">全部科室</option>
+                            <option value="plastic">整形外科</option>
+                            <option value="dermatology">皮肤科</option>
+                            <option value="injection">注射科</option>
+                        </select>
+                        <button id="randomCaseBtn" class="btn btn-primary">🎲 随机分配案例</button>
+                    </div>
+                </div>
+                <div id="caseList" class="case-list"></div>
+            </section>
+
+            <section id="module-dialogue" class="module">
+                <div class="module-header">
+                    <h2>💬 情景对话</h2>
+                    <div class="current-case-info">
+                        <span id="currentCaseName">---</span>
+                        <span id="currentCaseTag" class="case-tag">---</span>
+                    </div>
+                </div>
+                <div class="dialogue-container">
+                    <div class="customer-profile-card">
+                        <div class="customer-avatar" id="customerAvatar">👩</div>
+                        <div class="customer-basic-info">
+                            <h3 id="customerName">---</h3>
+                            <p id="customerDesc">---</p>
+                            <div class="customer-tags" id="customerTags"></div>
+                        </div>
+                        <div class="channel-info">
+                            <span class="channel-label">来院渠道：</span>
+                            <span id="channelName" class="channel-name">---</span>
+                        </div>
+                    </div>
+
+                    <div class="dialogue-area">
+                        <div id="dialogueMessages" class="dialogue-messages"></div>
+                        
+                        <div class="question-progress">
+                            <span class="progress-label">已询问关键问题：</span>
+                            <div class="progress-items" id="questionProgress"></div>
+                        </div>
+
+                        <div class="risk-hint">
+                            <span class="risk-icon">⚠️</span>
+                            <span id="riskHintText">注意观察顾客对话中的隐藏风险线索...</span>
+                        </div>
+                    </div>
+
+                    <div class="inquiry-options">
+                        <h4>📝 追问选项</h4>
+                        <div id="inquiryButtons" class="inquiry-buttons"></div>
+                        <div class="action-buttons">
+                            <button id="viewProfileBtn" class="btn btn-secondary">📇 查看资料卡</button>
+                            <button id="goToTriageBtn" class="btn btn-primary" disabled>➡️ 进入分诊</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="module-profile" class="module">
+                <div class="module-header">
+                    <h2>📇 资料卡</h2>
+                    <p class="module-desc">查看医生专长和项目信息，帮助做出正确分诊决策</p>
+                </div>
+                <div class="profile-tabs">
+                    <button class="tab-btn active" data-tab="doctors">医生专长卡</button>
+                    <button class="tab-btn" data-tab="projects">项目信息卡</button>
+                    <button class="tab-btn" data-tab="customer">顾客档案</button>
+                </div>
+                <div class="profile-content">
+                    <div id="doctors-tab" class="tab-content active">
+                        <div id="doctorsList" class="doctors-grid"></div>
+                    </div>
+                    <div id="projects-tab" class="tab-content">
+                        <div id="projectsList" class="projects-grid"></div>
+                    </div>
+                    <div id="customer-tab" class="tab-content">
+                        <div id="customerProfile" class="customer-detail-profile">
+                            <p class="no-data">请先在案例大厅选择顾客</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="module-triage" class="module">
+                <div class="module-header">
+                    <h2>🎯 分诊选择</h2>
+                    <p class="module-desc">根据收集到的信息，选择最合适的分诊路径</p>
+                </div>
+                <div class="triage-container">
+                    <div class="triage-summary">
+                        <h3>📊 咨询摘要</h3>
+                        <div id="triageSummary" class="summary-content">
+                            <p class="no-data">请先完成情景对话</p>
+                        </div>
+                    </div>
+
+                    <div class="triage-options">
+                        <h3>🏥 选择分诊路径</h3>
+                        <div id="triageOptions" class="triage-cards"></div>
+                    </div>
+
+                    <div class="triage-actions">
+                        <button id="backToDialogueBtn" class="btn btn-secondary">← 返回对话</button>
+                        <button id="submitTriageBtn" class="btn btn-primary" disabled>✅ 提交决策</button>
+                    </div>
+                </div>
+
+                <div id="triageResult" class="triage-result hidden">
+                    <div class="result-header">
+                        <div id="resultIcon" class="result-icon">✅</div>
+                        <h3 id="resultTitle">分诊结果</h3>
+                    </div>
+                    <div class="result-scores">
+                        <div class="score-item">
+                            <span class="score-label">分诊正确性</span>
+                            <div class="score-bar">
+                                <div id="triageScoreBar" class="score-fill"></div>
+                            </div>
+                            <span id="triageScore" class="score-value">0分</span>
+                        </div>
+                        <div class="score-item">
+                            <span class="score-label">风险识别</span>
+                            <div class="score-bar">
+                                <div id="riskScoreBar" class="score-fill"></div>
+                            </div>
+                            <span id="riskScore" class="score-value">0分</span>
+                        </div>
+                        <div class="score-item">
+                            <span class="score-label">话术礼貌度</span>
+                            <div class="score-bar">
+                                <div id="politeScoreBar" class="score-fill"></div>
+                            </div>
+                            <span id="politeScore" class="score-value">0分</span>
+                        </div>
+                        <div class="score-item total">
+                            <span class="score-label">总分</span>
+                            <span id="totalScoreResult" class="score-value">0分</span>
+                        </div>
+                    </div>
+                    <div class="result-analysis">
+                        <h4>📝 标准答案解析</h4>
+                        <div id="analysisContent" class="analysis-content"></div>
+                    </div>
+                    <div class="result-actions">
+                        <button id="saveWrongBtn" class="btn btn-secondary">📚 加入错题集</button>
+                        <button id="nextCaseBtn" class="btn btn-primary">下一个案例 →</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="module-review" class="module">
+                <div class="module-header">
+                    <h2>📚 错题复盘</h2>
+                    <p class="module-desc">回顾错误案例，加强薄弱知识点</p>
+                    <div class="review-actions">
+                        <button id="clearWrongBtn" class="btn btn-danger">清空错题集</button>
+                        <button id="practiceWrongBtn" class="btn btn-primary">🔄 重新练习</button>
+                    </div>
+                </div>
+                <div id="wrongList" class="wrong-list">
+                    <p class="no-data">暂无错题记录</p>
+                </div>
+            </section>
+
+            <section id="module-ranking" class="module">
+                <div class="module-header">
+                    <h2>🏆 排行榜</h2>
+                    <p class="module-desc">看看你的排名，激励自己不断进步</p>
+                </div>
+                <div class="ranking-container">
+                    <div class="ranking-podium">
+                        <div id="podiumSecond" class="podium-item second">
+                            <div class="podium-avatar">👩‍⚕️</div>
+                            <div class="podium-name">---</div>
+                            <div class="podium-score">0</div>
+                            <div class="podium-rank">2</div>
+                        </div>
+                        <div id="podiumFirst" class="podium-item first">
+                            <div class="podium-avatar">👨‍⚕️</div>
+                            <div class="podium-name">---</div>
+                            <div class="podium-score">0</div>
+                            <div class="podium-rank">1</div>
+                        </div>
+                        <div id="podiumThird" class="podium-item third">
+                            <div class="podium-avatar">👩‍🎓</div>
+                            <div class="podium-name">---</div>
+                            <div class="podium-score">0</div>
+                            <div class="podium-rank">3</div>
+                        </div>
+                    </div>
+                    <div id="rankingList" class="ranking-list"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="modal-close" id="modalClose">&times;</span>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/gameLogic.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
