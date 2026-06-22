@@ -1945,3 +1945,15 @@ body {
     color: var(--text-light);
     padding: 40px 20px;
 }
+
+.training-trend.hidden {
+    display: none;
+}
+
+.learning-roadmap {
+    background: linear-gradient(135deg, #f3e5f5 0%, #e8eaf6 100%);
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    border: 1px solid #ce93d8;
+}

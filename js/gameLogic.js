@@ -440,34 +440,115 @@ const GameLogic = {
     },
     
     findSimilarCases: function(currentCase) {
-        const allCases = GameData.cases;
+        const allCases = GameData.customerCases;
         const similar = [];
         
         allCases.forEach(c => {
             if (c.id === currentCase.id) return;
             
             let similarity = 0;
+            let diffTypes = [];
             
-            if (c.department === currentCase.department) similarity += 30;
-            if (c.hiddenRisks.length > 0 && currentCase.hiddenRisks.length > 0) similarity += 20;
-            if ((c.correctTriage === 'nurse' && currentCase.correctTriage !== 'nurse') ||
-                (c.correctTriage !== 'nurse' && currentCase.correctTriage === 'nurse')) {
+            if (c.department === currentCase.department) {
                 similarity += 30;
+            } else {
+                diffTypes.push('department');
             }
-            if ((c.correctTriage === 'senior' && currentCase.correctTriage !== 'senior') ||
-                (c.correctTriage !== 'senior' && currentCase.correctTriage === 'senior')) {
+            
+            if (c.hiddenRisks.length > 0 && currentCase.hiddenRisks.length > 0) {
                 similarity += 20;
             }
             
-            if (similarity >= 50) {
+            if (c.correctTriage !== currentCase.correctTriage) {
+                diffTypes.push('triage');
+                if ((c.correctTriage === 'nurse' && currentCase.correctTriage !== 'nurse') ||
+                    (c.correctTriage !== 'nurse' && currentCase.correctTriage === 'nurse')) {
+                    similarity += 30;
+                }
+                if ((c.correctTriage === 'senior' && currentCase.correctTriage !== 'senior') ||
+                    (c.correctTriage !== 'senior' && currentCase.correctTriage === 'senior')) {
+                    similarity += 20;
+                }
+            }
+            
+            const currDangerCount = currentCase.hiddenRisks.filter(r => r.severity === 'danger').length;
+            const cDangerCount = c.hiddenRisks.filter(r => r.severity === 'danger').length;
+            if (currDangerCount !== cDangerCount) {
+                diffTypes.push('risk');
+            }
+            
+            if (similarity >= 30) {
                 similar.push({
                     ...c,
-                    similarity: similarity
+                    similarity: similarity,
+                    diffTypes: diffTypes
                 });
             }
         });
         
-        return similar.sort((a, b) => b.similarity - a.similarity).slice(0, 3);
+        return similar.sort((a, b) => b.similarity - a.similarity).slice(0, 5);
+    },
+    
+    getDeptName: function(deptId) {
+        const deptMap = {
+            'plastic': '整形外科',
+            'dermatology': '皮肤科',
+            'injection': '注射科',
+            'consultant': '咨询师'
+        };
+        return deptMap[deptId] || deptId;
+    },
+    
+    getLearningRoadmap: function() {
+        const wrongAnswers = this.getWrongAnswers();
+        if (wrongAnswers.length === 0) return null;
+        
+        const categories = {
+            triage: { label: '分诊决策', icon: '🎯', items: [], improved: 0, total: 0 },
+            risk: { label: '风险识别', icon: '⚠️', items: [], improved: 0, total: 0 },
+            depth: { label: '追问完整度', icon: '📝', items: [], improved: 0, total: 0 }
+        };
+        
+        wrongAnswers.forEach(w => {
+            const isTriageError = w.errorType === 'triage_error';
+            const riskPct = Math.round((w.scores.riskScore / w.scores.maxRiskScore) * 100);
+            const askedCount = w.askedQuestions ? w.askedQuestions.length : 0;
+            
+            if (isTriageError) {
+                categories.triage.items.push(w);
+                categories.triage.total++;
+            }
+            if (riskPct < 50 || (w.dangerMissed || 0) > 0) {
+                categories.risk.items.push(w);
+                categories.risk.total++;
+            }
+            if (askedCount <= 4) {
+                categories.depth.items.push(w);
+                categories.depth.total++;
+            }
+        });
+        
+        const completed = this.getCompletedCases();
+        wrongAnswers.forEach(w => {
+            const laterAttempts = completed.filter(c => 
+                c.caseId === w.caseId && 
+                new Date(c.timestamp) > new Date(w.timestamp)
+            );
+            if (laterAttempts.length > 0) {
+                const latestScore = laterAttempts[0].score;
+                const wrongTotal = w.scores.triageScore + w.scores.riskScore + w.scores.politeScore;
+                const maxScore = w.scores.maxTriageScore + w.scores.maxRiskScore + w.scores.maxPoliteScore;
+                if (latestScore > wrongTotal) {
+                    w._improved = true;
+                    w._improvedScore = latestScore;
+                    if (w.errorType === 'triage_error') categories.triage.improved++;
+                    categories.risk.improved++;
+                    categories.depth.improved++;
+                }
+            }
+        });
+        
+        return categories;
     },
     
     isQuestionRelevantToCase: function(questionId, caseData) {
@@ -569,6 +650,14 @@ const GameLogic = {
         if (analysis.isWrongCase) {
             return this.saveToWrongAnswers(caseData, selectedTriage, askedQuestions, revealedRisks, scores, true, analysis);
         }
+        
+        const existing = JSON.parse(localStorage.getItem('wrongAnswers') || '[]');
+        const existingIdx = existing.findIndex(w => w.caseId === caseData.id);
+        if (existingIdx >= 0) {
+            existing.splice(existingIdx, 1);
+            localStorage.setItem('wrongAnswers', JSON.stringify(existing));
+        }
+        
         return false;
     },
 
