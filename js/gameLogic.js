@@ -1,3 +1,65 @@
+const questionImportance = {
+        'allergy': {
+        name: '药物过敏史',
+        importance: '高',
+        why: '医美项目涉及麻醉用药、术后用药（如抗生素、局麻药过敏会引起过敏性休克，严重时可危及生命。即使是微创注射也可能发生过敏反应。',
+        consequence: '漏问可能导致：术中过敏性休克、术后药物过敏延误治疗'
+    },
+    'menstrual': {
+        name: '生理期',
+        importance: '中高',
+        why: '生理期女性凝血功能下降，术中出血风险增加，术后肿胀更明显，恢复时间延长，且免疫力下降增加感染概率。',
+        consequence: '漏问可能导致：术中出血多、术后淤青肿胀严重、恢复期延长'
+    },
+    'smoke': {
+        name: '吸烟史',
+        importance: '中',
+        why: '吸烟会收缩血管，减少伤口血供，术后伤口愈合延迟，皮肤坏死风险增加，假体感染率上升3-5倍。',
+        consequence: '漏问可能导致：伤口不愈合、皮肤坏死、假体感染、疤痕明显'
+    },
+    'previous_surgery': {
+        name: '既往整形史',
+        importance: '中高',
+        why: '了解之前的手术方式、植入材料、恢复情况，对于判断本次手术可行性、避免重复操作、预判粘连风险非常重要。',
+        consequence: '漏问可能导致：手术方案不当、术中发现意外情况、修复效果不佳'
+    },
+    'budget': {
+        name: '预算范围',
+        importance: '必问',
+        why: '预算决定方案设计的重要依据，避免推荐超出承受能力的方案导致客诉，也能合理匹配医生时间和资源。',
+        consequence: '漏问可能导致：方案超预算、成交率低、客户体验差'
+    },
+    'injection_history': {
+        name: '既往注射史',
+        importance: '必问高危',
+        why: '之前注射的品牌、时间、部位直接影响本次方案。如有不明品牌注射物，需警惕奥美定等违规产品，需要先取出或检查。',
+        consequence: '漏问可能导致：注射物反应、方案冲突、违规产品未及时发现'
+    },
+    'blood_clotting': {
+        name: '凝血功能/抗凝用药',
+        importance: '必问高危',
+        why: '凝血障碍是手术和注射的绝对/相对禁忌症。服用阿司匹林、华法林、维生素E等都会增加出血风险。',
+        consequence: '漏问可能导致：术中大出血、术后血肿、严重淤青持久不消退'
+    },
+    'expectation': {
+        name: '效果期望值',
+        importance: '必问',
+        why: '了解顾客真实期望，判断是否合理，避免因期望管理不到位产生客诉和纠纷。',
+        consequence: '漏问可能导致：效果不满意、医疗纠纷、差评投诉'
+    }
+};
+
+const contraindicationKnowledge = {
+    'nasal_surgery_blood': '鼻综合手术涉及剥离范围广、创伤较大，凝血异常者必须术前检查凝血四项（PT、APTT、血小板计数），维生素E、阿司匹林等需停药1-2周。',
+    'lactation_treatment': '哺乳期所有口服氨甲环酸、维A酸类均禁忌，激光治疗需谨慎，尽量推迟到断奶后。',
+    'injection_menstrual': '注射类项目虽然微创，但生理期仍建议避开，减少淤青概率增加2倍以上。',
+    'diabetes_surgery': '糖尿病患者血糖控制在8.5mmol/L以下方可考虑手术，术前需内分泌科会诊。',
+    'heart_treatment': '心脏病患者任何有创操作需心电图检查，必要时心内科会诊评估。',
+    'smoking_surgery': '吸烟者术前必须戒烟至少2周，术后继续戒烟1个月，否则皮瓣坏死风险极高。',
+    'scar_injection': '疤痕增生体质注射后针眼部位可能出现疤痕疙瘩，需提前告知并评估。',
+    'weightloss_drugs': '含有西布曲明等违禁成分的减肥药与麻醉药相互作用增加心脏风险，需停药至少1个月。'
+};
+
 const GameLogic = {
     calculateTriageScore: function(selectedTriage, correctTriage) {
         if (selectedTriage === correctTriage) {
@@ -14,10 +76,10 @@ const GameLogic = {
         
         const acceptableAlternatives = triageRelations[correctTriage] || [];
         if (acceptableAlternatives.includes(selectedTriage)) {
-            return { score: 20, maxScore: 40, isCorrect: false };
+            return { score: 20, maxScore: 40, isCorrect: false, isPartial: true };
         }
         
-        return { score: 0, maxScore: 40, isCorrect: false };
+        return { score: 0, maxScore: 40, isCorrect: false, isPartial: false };
     },
 
     calculateRiskScore: function(caseData, revealedRisks, askedQuestions) {
@@ -44,11 +106,19 @@ const GameLogic = {
         const requiredBonus = Math.round((askedRequired.length / requiredQuestions.length) * 10);
         riskScore += requiredBonus;
         
+        const dangerRisks = caseData.hiddenRisks.filter(r => r.severity === 'danger');
+        const revealedDanger = dangerRisks.filter(r => 
+            revealedRisks.some(rr => rr.id === r.id)
+        );
+        const missedDangerCount = dangerRisks.length - revealedDanger.length;
+        
         return { 
             score: Math.min(riskScore, maxRiskScore), 
             maxScore: maxRiskScore,
             revealedCount,
-            totalRisks
+            totalRisks,
+            missedDangerCount: missedDangerCount,
+            totalDangerCount: dangerRisks.length
         };
     },
 
@@ -128,41 +198,132 @@ const GameLogic = {
 
     generateAnalysis: function(caseData, selectedTriage, askedQuestions, revealedRisks, scores) {
         const requiredQuestions = GameData.keyQuestions.filter(q => q.required);
+        const allQuestions = GameData.keyQuestions;
         const missedRequired = requiredQuestions.filter(q => !askedQuestions.includes(q.id));
+        const missedOptional = allQuestions.filter(q => !q.required && !askedQuestions.includes(q.id));
+        
+        const teacherReview = {
+            praise: [],
+            warn: [],
+            knowledge: [],
+            flow: []
+        };
         
         const correctParts = [];
         const wrongParts = [];
         const missedParts = [];
+        const contraindicationLessons = [];
         
         if (selectedTriage === caseData.correctTriage) {
-            correctParts.push(`分诊决策正确：选择${GameData.triagePaths.find(p => p.id === selectedTriage)?.name}是最佳路径。${caseData.triageReason}`);
+            const pathName = GameData.triagePaths.find(p => p.id === selectedTriage)?.name;
+            correctParts.push(`✅ <strong>分诊决策正确：</strong>选择「${pathName}」是最佳路径`);
+            teacherReview.praise.push(`分诊判断准确，选择了${pathName}，说明你理解了术前评估的重要性。`);
         } else {
             const correctPath = GameData.triagePaths.find(p => p.id === caseData.correctTriage);
             const selectedPath = GameData.triagePaths.find(p => p.id === selectedTriage);
-            wrongParts.push(`分诊决策有待改进：您选择了${selectedPath?.name}，但最佳路径应该是${correctPath?.name}。${caseData.triageReason}`);
+            const triageScoreResult = this.calculateTriageScore(selectedTriage, caseData.correctTriage);
+            
+            if (triageScoreResult.isPartial) {
+                wrongParts.push(`⚠️ <strong>分诊决策可优化：</strong>你选择了「${selectedPath?.name}」，最佳路径是「${correctPath?.name}」，虽然相关但顺序应调整`);
+                teacherReview.warn.push(`分诊思路方向对了，但流程顺序需要调整。${caseData.triageReason}`);
+            } else {
+                wrongParts.push(`❌ <strong>分诊决策错误：</strong>你选择了「${selectedPath?.name}」，正确应该是「${correctPath?.name}」`);
+                teacherReview.warn.push(`分诊判断需要加强。${caseData.triageReason}`);
+            }
         }
         
         askedQuestions.forEach(qId => {
             const question = GameData.keyQuestions.find(q => q.id === qId);
-            if (question && question.required) {
-                correctParts.push(`正确询问了${question.category}："${question.question}"`);
+            if (question) {
+                correctParts.push(`✅ 询问了「${question.category}」`);
+                if (question.required) {
+                    teacherReview.praise.push(`正确询问了必问项「${question.category}」，这是基础流程意识。`);
+                }
             }
         });
         
         missedRequired.forEach(qId => {
             const question = GameData.keyQuestions.find(q => q.id === qId);
             if (question) {
-                missedParts.push(`漏问了关键问题：${question.category} - "${question.question}"`);
+                missedParts.push(`❌ <strong>漏问必问项：</strong>${question.category}`);
+                teacherReview.warn.push(`必须要问的「${question.category}」漏掉了！这是标准流程中的强制环节。`);
+                
+                const importance = questionImportance[qId];
+                if (importance) {
+                    contraindicationLessons.push({
+                        title: `📚 漏项精讲：${importance.name}为什么必须问？`,
+                        importance: importance.importance,
+                        why: importance.why,
+                        consequence: importance.consequence
+                    });
+                }
+            }
+        });
+        
+        missedOptional.forEach(qId => {
+            const question = GameData.keyQuestions.find(q => q.id === qId);
+            if (question) {
+                missedParts.push(`⚠️ 建议补充询问：${question.category}`);
+                
+                const importance = questionImportance[qId];
+                if (importance) {
+                    const isRelevant = this.isQuestionRelevantToCase(qId, caseData);
+                    if (isRelevant) {
+                        teacherReview.warn.push(`建议补充的「${question.category}」没问，这个案例其实是需要问的。`);
+                        contraindicationLessons.push({
+                            title: `📚 补充知识：${importance.name}的重要性`,
+                            importance: importance.importance,
+                            why: importance.why,
+                            consequence: importance.consequence
+                        });
+                    }
+                }
             }
         });
         
         const hiddenRisks = caseData.hiddenRisks;
+        let dangerMissed = 0;
+        let warningMissed = 0;
+        
         hiddenRisks.forEach(risk => {
             const isRevealed = revealedRisks.some(r => r.id === risk.id);
             if (!isRevealed) {
-                missedParts.push(`未发现隐藏风险：${risk.clue}`);
+                missedParts.push(`🔍 <strong>未发现隐藏风险：</strong>${risk.clue}`);
+                
+                if (risk.severity === 'danger') {
+                    dangerMissed++;
+                    teacherReview.warn.push(`高风险项「${risk.clue}」没有发现！这直接关系到手术安全，需要更敏锐的风险嗅觉。`);
+                } else {
+                    warningMissed++;
+                    teacherReview.warn.push(`中风险项「${risk.clue}」未被识别。`);
+                }
+            } else {
+                correctParts.push(`✅ 发现了风险线索：${risk.clue}`);
+                teacherReview.praise.push(`成功识别了${risk.severity === 'danger' ? '高' : '中'}风险「${risk.clue}」，风险意识不错。`);
             }
         });
+        
+        const relevantContraindications = this.getRelevantContraindications(caseData);
+        relevantContraindications.forEach(ci => {
+            teacherReview.knowledge.push(ci);
+        });
+        
+        const allAskedCount = askedQuestions.length;
+        const requiredAskedCount = requiredQuestions.filter(q => askedQuestions.includes(q.id)).length;
+        
+        teacherReview.flow.push(`本次共询问了 <strong>${allAskedCount}</strong> 个问题，其中必问项 <strong>${requiredAskedCount}/${requiredQuestions.length}</strong>。`);
+        
+        if (requiredAskedCount === requiredQuestions.length) {
+            teacherReview.flow.push('流程完整性很好，所有必问项都完成了。');
+        } else {
+            teacherReview.flow.push(`流程缺了 <strong>${requiredQuestions.length - requiredAskedCount}</strong> 个必问环节，下次要记住完整走完全部必问项。`);
+        }
+        
+        if (allAskedCount >= 6) {
+            teacherReview.flow.push('追问意识不错，问得比较深入全面。');
+        } else if (allAskedCount === 4) {
+            teacherReview.flow.push('只问了4个必问题就分诊，建议多问几个补充问题了解更全面的信息。');
+        }
         
         const totalScore = scores.triageScore + scores.riskScore + scores.politeScore;
         const maxScore = scores.maxTriageScore + scores.maxRiskScore + scores.maxPoliteScore;
@@ -183,21 +344,91 @@ const GameLogic = {
             color = 'danger';
         }
         
+        const isWrongCase = this.shouldBeWrongCase(selectedTriage, caseData.correctTriage, scores.riskScore, scores.maxRiskScore);
+        
         return {
             correctParts,
             wrongParts,
             missedParts,
+            teacherReview,
+            contraindicationLessons,
             riskWarning: caseData.standardAnalysis.riskWarning,
             bestPractice: caseData.standardAnalysis.bestPractice,
             totalScore,
             maxScore,
             percentage,
             level,
-            color
+            color,
+            dangerMissed,
+            warningMissed,
+            isWrongCase
         };
     },
+    
+    isQuestionRelevantToCase: function(questionId, caseData) {
+        const relevantMap = {
+            'allergy': true,
+            'menstrual': caseData.age > 12 && caseData.age < 55 && caseData.menstrual !== '不适用',
+            'smoke': caseData.department === 'plastic',
+            'previous_surgery': caseData.department === 'plastic' || caseData.hiddenRisks.some(r => r.type === 'history')
+        };
+        return relevantMap[questionId] !== false;
+    },
+    
+    getRelevantContraindications: function(caseData) {
+        const lessons = [];
+        
+        if (caseData.department === 'plastic') {
+            lessons.push(contraindicationKnowledge.nasal_surgery_blood);
+        }
+        
+        caseData.hiddenRisks.forEach(risk => {
+            if (risk.type === 'health') {
+                if (risk.clue.includes('哺乳')) {
+                    lessons.push(contraindicationKnowledge.lactation_treatment);
+                }
+                if (risk.clue.includes('例假') || risk.clue.includes('生理期')) {
+                    lessons.push(contraindicationKnowledge.injection_menstrual);
+                }
+                if (risk.clue.includes('糖尿病')) {
+                    lessons.push(contraindicationKnowledge.diabetes_surgery);
+                }
+                if (risk.clue.includes('心脏')) {
+                    lessons.push(contraindicationKnowledge.heart_treatment);
+                }
+                if (risk.clue.includes('吸烟') || risk.clue.includes('烟')) {
+                    lessons.push(contraindicationKnowledge.smoking_surgery);
+                }
+                if (risk.clue.includes('减肥药')) {
+                    lessons.push(contraindicationKnowledge.weightloss_drugs);
+                }
+            }
+            if (risk.type === 'contraindication' && risk.clue.includes('疤痕')) {
+                lessons.push(contraindicationKnowledge.scar_injection);
+            }
+        });
+        
+        return [...new Set(lessons)];
+    },
+    
+    shouldBeWrongCase: function(selectedTriage, correctTriage, riskScore, maxRiskScore) {
+        if (selectedTriage !== correctTriage) {
+            return true;
+        }
+        
+        const riskPercentage = (riskScore / maxRiskScore) * 100;
+        if (riskPercentage < 50) {
+            return true;
+        }
+        
+        return false;
+    },
 
-    saveToWrongAnswers: function(caseData, selectedTriage, askedQuestions, revealedRisks, scores) {
+    saveToWrongAnswers: function(caseData, selectedTriage, askedQuestions, revealedRisks, scores, isWrongCase, analysis) {
+        if (!isWrongCase) {
+            return false;
+        }
+        
         const wrongAnswer = {
             id: 'wrong_' + Date.now(),
             caseId: caseData.id,
@@ -209,17 +440,29 @@ const GameLogic = {
             askedQuestions: askedQuestions,
             revealedRisks: revealedRisks,
             scores: scores,
+            dangerMissed: analysis?.dangerMissed || 0,
+            warningMissed: analysis?.warningMissed || 0,
+            errorType: selectedTriage !== caseData.correctTriage ? 'triage_error' : 'risk_miss',
             timestamp: new Date().toISOString(),
             date: new Date().toLocaleDateString('zh-CN')
         };
         
         const existing = JSON.parse(localStorage.getItem('wrongAnswers') || '[]');
-        const isDuplicate = existing.some(w => w.caseId === caseData.id);
+        const existingIndex = existing.findIndex(w => w.caseId === caseData.id);
         
-        if (!isDuplicate) {
+        if (existingIndex >= 0) {
+            existing[existingIndex] = wrongAnswer;
+        } else {
             existing.unshift(wrongAnswer);
-            localStorage.setItem('wrongAnswers', JSON.stringify(existing));
-            return true;
+        }
+        
+        localStorage.setItem('wrongAnswers', JSON.stringify(existing));
+        return true;
+    },
+
+    autoSaveWrongCase: function(caseData, selectedTriage, askedQuestions, revealedRisks, scores, analysis) {
+        if (analysis.isWrongCase) {
+            return this.saveToWrongAnswers(caseData, selectedTriage, askedQuestions, revealedRisks, scores, true, analysis);
         }
         return false;
     },
@@ -243,6 +486,10 @@ const GameLogic = {
         const currentScore = parseInt(localStorage.getItem('totalScore') || '0');
         const newScore = currentScore + score;
         localStorage.setItem('totalScore', newScore.toString());
+        
+        const lastRank = this.getMyRanking();
+        localStorage.setItem('lastRank', lastRank.toString());
+        
         return newScore;
     },
 
@@ -250,14 +497,30 @@ const GameLogic = {
         return parseInt(localStorage.getItem('totalScore') || '0');
     },
 
+    getLastScore: function() {
+        return parseInt(localStorage.getItem('lastScore') || '0');
+    },
+
+    saveLastScore: function(score) {
+        localStorage.setItem('lastScore', score.toString());
+    },
+
     saveCompletedCase: function(caseId, score) {
         const completed = JSON.parse(localStorage.getItem('completedCases') || '[]');
-        completed.push({
+        const caseRecord = {
             caseId,
             score,
-            timestamp: new Date().toISOString()
-        });
+            timestamp: new Date().toISOString(),
+            date: new Date().toLocaleDateString('zh-CN')
+        };
+        completed.unshift(caseRecord);
+        
+        const recent = completed.slice(0, 10);
         localStorage.setItem('completedCases', JSON.stringify(completed));
+        localStorage.setItem('recentScores', JSON.stringify(recent));
+        
+        this.saveLastScore(score);
+        
         return completed;
     },
 
@@ -265,16 +528,74 @@ const GameLogic = {
         return JSON.parse(localStorage.getItem('completedCases') || '[]');
     },
 
-    getRankings: function() {
+    getRecentScores: function() {
+        return JSON.parse(localStorage.getItem('recentScores') || '[]');
+    },
+
+    getMyRanking: function() {
         const userScore = this.getScore();
         const userName = localStorage.getItem('playerName') || '新咨询师';
         
         const allRankings = [
             ...GameData.rankings,
-            { name: userName, score: userScore, avatar: '👨‍🎓', isCurrentUser: true }
+            { name: userName, score: userScore }
         ];
         
-        return allRankings.sort((a, b) => b.score - a.score).slice(0, 15);
+        const sorted = allRankings.sort((a, b) => b.score - a.score);
+        const myIndex = sorted.findIndex(r => r.name === userName);
+        return myIndex + 1;
+    },
+
+    getLastRank: function() {
+        return parseInt(localStorage.getItem('lastRank') || '0');
+    },
+
+    getRankChange: function() {
+        const currentRank = this.getMyRanking();
+        const lastRank = this.getLastRank();
+        if (lastRank === 0) return 0;
+        return lastRank - currentRank;
+    },
+
+    getRankings: function() {
+        const userScore = this.getScore();
+        const lastScore = this.getLastScore();
+        const userName = localStorage.getItem('playerName') || '新咨询师';
+        const recentScores = this.getRecentScores();
+        
+        const allRankings = [
+            ...GameData.rankings.map(r => ({
+                ...r,
+                recentScore: r.score > 9000 ? Math.floor(Math.random() * 30) + 80 : 0
+            })),
+            { 
+                name: userName, 
+                score: userScore, 
+                avatar: '👨‍🎓', 
+                isCurrentUser: true,
+                recentScore: lastScore
+            }
+        ];
+        
+        const sorted = allRankings.sort((a, b) => b.score - a.score).slice(0, 15);
+        
+        const myRank = sorted.findIndex(r => r.isCurrentUser) + 1;
+        const lastRank = this.getLastRank();
+        let rankChange = 0;
+        if (lastRank > 0) {
+            rankChange = lastRank - myRank;
+        }
+        
+        return {
+            rankings: sorted,
+            myRank: myRank,
+            lastRank: lastRank,
+            rankChange: rankChange,
+            lastScore: lastScore,
+            totalScore: userScore,
+            completedCount: this.getCompletedCases().length,
+            recentScores: recentScores.slice(0, 5)
+        };
     },
 
     savePlayerName: function(name) {

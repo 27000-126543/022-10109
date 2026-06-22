@@ -1243,6 +1243,495 @@ body {
     color: var(--text-primary);
 }
 
+.suggestion-content {
+    background: var(--bg-light);
+    border-radius: var(--border-radius);
+    padding: 24px;
+}
+
+.suggestion-section {
+    margin-bottom: 24px;
+    padding-bottom: 24px;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.suggestion-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.suggestion-section h3 {
+    font-size: 16px;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.suggestion-path-card {
+    background: linear-gradient(135deg, #e8f5e9, #fff);
+    border-left: 4px solid var(--success-color);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+}
+
+.suggestion-path-card.recommended {
+    background: linear-gradient(135deg, var(--primary-light), #fff);
+    border-left-color: var(--primary-color);
+}
+
+.suggestion-path-card.not-recommended {
+    background: linear-gradient(135deg, #ffebee, #fff);
+    border-left-color: var(--danger-color);
+    opacity: 0.8;
+}
+
+.suggestion-path-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.suggestion-path-icon {
+    font-size: 36px;
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+}
+
+.suggestion-path-info h4 {
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+.suggestion-path-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.suggestion-path-tag.best {
+    background: var(--primary-color);
+    color: white;
+}
+
+.suggestion-path-tag.alternative {
+    background: var(--success-color);
+    color: white;
+}
+
+.suggestion-path-tag.not-ok {
+    background: var(--danger-color);
+    color: white;
+}
+
+.suggestion-path-reason {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    margin-top: 8px;
+}
+
+.recommended-doctor-card {
+    display: flex;
+    gap: 16px;
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    border: 2px solid var(--primary-light);
+    margin-bottom: 12px;
+}
+
+.recommended-doctor-avatar {
+    font-size: 48px;
+    width: 64px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary-light), #fff);
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.recommended-doctor-info h4 {
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+.recommended-doctor-info .title {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+}
+
+.recommended-doctor-info .reason {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+
+.recommended-doctor-info .match-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    background: #fff3e0;
+    color: var(--warning-color);
+    border-radius: 12px;
+    font-size: 12px;
+    margin-top: 8px;
+    font-weight: 500;
+}
+
+.suggestion-knowledge-box {
+    background: #fff9c4;
+    border-radius: 12px;
+    padding: 16px 20px;
+    border-left: 4px solid var(--warning-color);
+}
+
+.suggestion-knowledge-box h4 {
+    font-size: 14px;
+    color: #5d4037;
+    margin-bottom: 8px;
+}
+
+.suggestion-knowledge-box p {
+    font-size: 13px;
+    color: #5d4037;
+    line-height: 1.7;
+}
+
+.suggestion-checklist {
+    list-style: none;
+    padding: 0;
+}
+
+.suggestion-checklist li {
+    padding: 8px 0 8px 28px;
+    position: relative;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.suggestion-checklist li::before {
+    content: '✅';
+    position: absolute;
+    left: 0;
+    top: 8px;
+}
+
+.suggestion-checklist li.must::before {
+    content: '🔴';
+}
+
+.suggestion-checklist li.should::before {
+    content: '🟡';
+}
+
+.my-ranking-card {
+    background: linear-gradient(135deg, var(--primary-light) 0%, #fff 50%, #e3f2fd 100%);
+    border-radius: var(--border-radius);
+    padding: 28px;
+    border: 2px solid var(--primary-color);
+    box-shadow: var(--shadow-md);
+}
+
+.my-ranking-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.my-ranking-header h3 {
+    font-size: 20px;
+    color: var(--text-primary);
+}
+
+.rank-change-badge {
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.rank-change-badge.up {
+    background: #e8f5e9;
+    color: var(--success-color);
+}
+
+.rank-change-badge.down {
+    background: #ffebee;
+    color: var(--danger-color);
+}
+
+.rank-change-badge.same {
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+}
+
+.rank-change-badge.hidden {
+    display: none;
+}
+
+.my-ranking-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.my-stat {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+}
+
+.my-stat .stat-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+}
+
+.my-stat .stat-value {
+    display: block;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.my-stat .stat-value.big {
+    font-size: 28px;
+}
+
+.recent-scores {
+    background: white;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.recent-label {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.recent-scores-tags {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.recent-score-tag {
+    padding: 4px 12px;
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.recent-score-tag.good {
+    background: #e8f5e9;
+    color: var(--success-color);
+}
+
+.recent-score-tag.medium {
+    background: #fff3e0;
+    color: var(--warning-color);
+}
+
+.recent-score-tag.low {
+    background: #ffebee;
+    color: var(--danger-color);
+}
+
+.teacher-review-section {
+    background: linear-gradient(135deg, #fff9c4 0%, #fff 100%);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-left: 4px solid var(--warning-color);
+}
+
+.teacher-review-section h4 {
+    font-size: 15px;
+    color: #5d4037;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.teacher-review-item {
+    font-size: 14px;
+    line-height: 1.7;
+    padding: 6px 0 6px 24px;
+    position: relative;
+    color: #5d4037;
+}
+
+.teacher-review-item.praise::before {
+    content: '👍';
+    position: absolute;
+    left: 0;
+}
+
+.teacher-review-item.warn::before {
+    content: '⚠️';
+    position: absolute;
+    left: 0;
+}
+
+.teacher-review-item.flow::before {
+    content: '📋';
+    position: absolute;
+    left: 0;
+}
+
+.teacher-review-item.knowledge::before {
+    content: '📚';
+    position: absolute;
+    left: 0;
+}
+
+.contraindication-lesson {
+    background: #ffebee;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    border-left: 4px solid var(--danger-color);
+}
+
+.contraindication-lesson h5 {
+    font-size: 14px;
+    color: var(--danger-color);
+    margin-bottom: 8px;
+}
+
+.contraindication-lesson .importance-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    background: var(--danger-color);
+    color: white;
+    border-radius: 8px;
+    font-size: 11px;
+    margin-left: 8px;
+}
+
+.contraindication-lesson p {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    margin-top: 6px;
+}
+
+.contraindication-lesson .consequence {
+    color: var(--danger-color);
+    font-weight: 500;
+    margin-top: 8px;
+}
+
+.wrong-card {
+    border-left: 4px solid var(--danger-color);
+}
+
+.wrong-card.risk-type {
+    border-left: 4px solid var(--warning-color);
+}
+
+.error-type-tag {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    margin-right: 8px;
+}
+
+.error-type-tag.triage {
+    background: #ffebee;
+    color: var(--danger-color);
+}
+
+.error-type-tag.risk {
+    background: #fff3e0;
+    color: var(--warning-color);
+}
+
+.analysis-summary-correct,
+.analysis-summary-wrong,
+.analysis-summary-missed {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+}
+
+.analysis-summary-correct {
+    background: #e8f5e9;
+    border-left: 4px solid var(--success-color);
+}
+
+.analysis-summary-wrong {
+    background: #ffebee;
+    border-left: 4px solid var(--danger-color);
+}
+
+.analysis-summary-missed {
+    background: #fff3e0;
+    border-left: 4px solid var(--warning-color);
+}
+
+.analysis-summary-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.analysis-summary-correct .analysis-summary-title {
+    color: var(--success-color);
+}
+
+.analysis-summary-wrong .analysis-summary-title {
+    color: var(--danger-color);
+}
+
+.analysis-summary-missed .analysis-summary-title {
+    color: var(--warning-color);
+}
+
+.analysis-summary-item {
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 4px 0;
+}
+
+.ranking-item .recent-score-info {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-left: 4px;
+}
+
+.ranking-item .recent-score-info.good {
+    color: var(--success-color);
+}
+
 @media (max-width: 1200px) {
     .dialogue-container {
         grid-template-columns: 1fr;
@@ -1272,6 +1761,26 @@ body {
         white-space: nowrap;
     }
     
+    .my-ranking-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .ranking-podium {
+        gap: 10px;
+    }
+    
+    .podium-item .podium-avatar {
+        width: 60px;
+        height: 60px;
+        font-size: 32px;
+    }
+    
+    .podium-item.first .podium-avatar {
+        width: 70px;
+        height: 70px;
+        font-size: 40px;
+    }
+}
     .case-list {
         grid-template-columns: 1fr;
     }

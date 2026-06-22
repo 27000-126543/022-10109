@@ -101,6 +101,7 @@
                     <button class="tab-btn active" data-tab="doctors">医生专长卡</button>
                     <button class="tab-btn" data-tab="projects">项目信息卡</button>
                     <button class="tab-btn" data-tab="customer">顾客档案</button>
+                    <button class="tab-btn" data-tab="suggestion">💡 面诊建议</button>
                 </div>
                 <div class="profile-content">
                     <div id="doctors-tab" class="tab-content active">
@@ -112,6 +113,11 @@
                     <div id="customer-tab" class="tab-content">
                         <div id="customerProfile" class="customer-detail-profile">
                             <p class="no-data">请先在案例大厅选择顾客</p>
+                        </div>
+                    </div>
+                    <div id="suggestion-tab" class="tab-content">
+                        <div id="suggestionContent" class="suggestion-content">
+                            <p class="no-data">请先在案例大厅选择顾客，系统会为您推荐合适的面诊路径和医生</p>
                         </div>
                     </div>
                 </div>
@@ -204,6 +210,39 @@
                     <p class="module-desc">看看你的排名，激励自己不断进步</p>
                 </div>
                 <div class="ranking-container">
+                    <div class="my-ranking-card">
+                        <div class="my-ranking-header">
+                            <h3>📊 我的成绩</h3>
+                            <div id="rankChangeBadge" class="rank-change-badge hidden"></div>
+                        </div>
+                        <div class="my-ranking-stats">
+                            <div class="my-stat">
+                                <span class="stat-label">当前排名</span>
+                                <span id="myCurrentRank" class="stat-value big">--</span>
+                            </div>
+                            <div class="my-stat">
+                                <span class="stat-label">上次排名</span>
+                                <span id="myLastRank" class="stat-value">--</span>
+                            </div>
+                            <div class="my-stat">
+                                <span class="stat-label">总积分</span>
+                                <span id="myTotalScore" class="stat-value">0</span>
+                            </div>
+                            <div class="my-stat">
+                                <span class="stat-label">本次得分</span>
+                                <span id="myLastScore" class="stat-value">0</span>
+                            </div>
+                            <div class="my-stat">
+                                <span class="stat-label">已完成</span>
+                                <span id="myCompletedCount" class="stat-value">0</span>
+                            </div>
+                        </div>
+                        <div class="recent-scores">
+                            <span class="recent-label">最近成绩：</span>
+                            <div id="recentScoresTags" class="recent-scores-tags"></div>
+                        </div>
+                    </div>
+
                     <div class="ranking-podium">
                         <div id="podiumSecond" class="podium-item second">
                             <div class="podium-avatar">👩‍⚕️</div>

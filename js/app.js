@@ -37,13 +37,6 @@ const App = {
             self.startCase(randomCase);
         });
 
-        document.querySelectorAll('.inquiry-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const questionId = this.dataset.question;
-                self.askQuestion(questionId);
-            });
-        });
-
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', function() {
                 const tab = this.dataset.tab;
@@ -53,7 +46,7 @@ const App = {
 
         document.getElementById('viewProfileBtn').addEventListener('click', function() {
             self.switchModule('profile');
-            self.switchTab('customer');
+            self.switchTab('suggestion');
         });
 
         document.getElementById('goToTriageBtn').addEventListener('click', function() {
@@ -65,19 +58,12 @@ const App = {
             self.switchModule('dialogue');
         });
 
-        document.querySelectorAll('.triage-card').forEach(card => {
-            card.addEventListener('click', function() {
-                const triageId = this.dataset.triage;
-                self.selectTriage(triageId);
-            });
-        });
-
         document.getElementById('submitTriageBtn').addEventListener('click', function() {
             self.submitTriage();
         });
 
         document.getElementById('saveWrongBtn').addEventListener('click', function() {
-            self.saveToWrongAnswers();
+            self.manualSaveToWrongAnswers();
         });
 
         document.getElementById('nextCaseBtn').addEventListener('click', function() {
@@ -130,6 +116,7 @@ const App = {
             this.renderRanking();
         } else if (moduleName === 'profile') {
             this.renderCustomerProfile();
+            this.renderSuggestion();
         }
     },
 
@@ -146,6 +133,8 @@ const App = {
 
         if (tabName === 'customer') {
             this.renderCustomerProfile();
+        } else if (tabName === 'suggestion') {
+            this.renderSuggestion();
         }
     },
 
@@ -211,6 +200,7 @@ const App = {
         GameState.revealedRisks = [];
         GameState.selectedTriage = null;
         GameState.dialogueMessages = [];
+        GameState.lastResult = null;
 
         document.getElementById('currentCaseName').textContent = `${caseData.name} · ${caseData.project}`;
         document.getElementById('currentCaseTag').textContent = caseData.subtitle;
@@ -265,7 +255,6 @@ const App = {
         
         buttonsEl.innerHTML = shuffledQuestions.map(q => {
             const isAsked = GameState.askedQuestions.includes(q.id);
-            const requiredClass = q.required ? 'required' : '';
             return `
                 <button class="inquiry-btn ${isAsked ? 'asked' : ''}" 
                         data-question="${q.id}" 
@@ -487,15 +476,34 @@ const App = {
         this.updateUserInfo();
 
         GameLogic.saveCompletedCase(caseData.id, totalScore);
+
+        GameLogic.autoSaveWrongCase(caseData, selectedTriage, askedQuestions, revealedRisks, scores, analysis);
+
+        GameState.lastResult = {
+            caseData: caseData,
+            selectedTriage: selectedTriage,
+            askedQuestions: [...askedQuestions],
+            revealedRisks: [...revealedRisks],
+            scores: scores,
+            analysis: analysis
+        };
+
+        const saveWrongBtn = document.getElementById('saveWrongBtn');
+        if (analysis.isWrongCase) {
+            saveWrongBtn.textContent = '✅ 已自动加入错题集';
+            saveWrongBtn.disabled = true;
+        } else {
+            saveWrongBtn.textContent = '📚 手动加入错题集';
+            saveWrongBtn.disabled = false;
+        }
     },
 
     showTriageResult: function(scores, analysis, isCorrect) {
         const resultEl = document.getElementById('triageResult');
         
         document.getElementById('resultIcon').textContent = isCorrect ? '🎉' : '💡';
-        document.getElementById('resultTitle').textContent = isCorrect ? 
-            `分诊正确！评级：${analysis.level}` : 
-            `分诊完成，评级：${analysis.level}`;
+        document.getElementById('resultTitle').textContent = 
+            `训练完成！评级：${analysis.level}（${analysis.totalScore}分）`;
 
         const triagePercent = (scores.triageScore / scores.maxTriageScore) * 100;
         const riskPercent = (scores.riskScore / scores.maxRiskScore) * 100;
@@ -505,38 +513,79 @@ const App = {
         document.getElementById('riskScoreBar').style.width = riskPercent + '%';
         document.getElementById('politeScoreBar').style.width = politePercent + '%';
 
-        document.getElementById('triageScore').textContent = `${scores.triageScore}分`;
-        document.getElementById('riskScore').textContent = `${scores.riskScore}分`;
-        document.getElementById('politeScore').textContent = `${scores.politeScore}分`;
-        document.getElementById('totalScoreResult').textContent = `${analysis.totalScore}分`;
+        document.getElementById('triageScore').textContent = `${scores.triageScore}/${scores.maxTriageScore}分`;
+        document.getElementById('riskScore').textContent = `${scores.riskScore}/${scores.maxRiskScore}分`;
+        document.getElementById('politeScore').textContent = `${scores.politeScore}/${scores.maxPoliteScore}分`;
+        document.getElementById('totalScoreResult').textContent = `${analysis.totalScore}/${analysis.maxScore}分`;
 
         let analysisHtml = '';
 
+        analysisHtml += `<div class="teacher-review-section">
+            <h4>👩‍🏫 培训老师复盘</h4>`;
+        
+        if (analysis.teacherReview.praise.length > 0) {
+            analysis.teacherReview.praise.forEach(item => {
+                analysisHtml += `<div class="teacher-review-item praise">${item}</div>`;
+            });
+        }
+        if (analysis.teacherReview.warn.length > 0) {
+            analysis.teacherReview.warn.forEach(item => {
+                analysisHtml += `<div class="teacher-review-item warn">${item}</div>`;
+            });
+        }
+        if (analysis.teacherReview.flow.length > 0) {
+            analysis.teacherReview.flow.forEach(item => {
+                analysisHtml += `<div class="teacher-review-item flow">${item}</div>`;
+            });
+        }
+        analysisHtml += `</div>`;
+
+        if (analysis.contraindicationLessons.length > 0) {
+            analysis.contraindicationLessons.forEach(lesson => {
+                analysisHtml += `
+                    <div class="contraindication-lesson">
+                        <h5>${lesson.title} <span class="importance-tag">${lesson.importance}</span></h5>
+                        <p><strong>为什么重要：</strong>${lesson.why}</p>
+                        <p class="consequence">⚠️ ${lesson.consequence}</p>
+                    </div>
+                `;
+            });
+        }
+
         if (analysis.correctParts.length > 0) {
-            analysisHtml += `
-                <div class="analysis-section">
-                    <h5>✅ 做得好的地方</h5>
-                    ${analysis.correctParts.map(p => `<p class="correct">• ${p}</p>`).join('')}
-                </div>
-            `;
+            analysisHtml += `<div class="analysis-summary-correct">
+                <div class="analysis-summary-title">✅ 完成得不错的 (${analysis.correctParts.length})</div>`;
+            analysis.correctParts.forEach(p => {
+                analysisHtml += `<div class="analysis-summary-item">${p}</div>`;
+            });
+            analysisHtml += `</div>`;
         }
 
         if (analysis.wrongParts.length > 0) {
-            analysisHtml += `
-                <div class="analysis-section">
-                    <h5>❌ 需要改进的地方</h5>
-                    ${analysis.wrongParts.map(p => `<p class="wrong">• ${p}</p>`).join('')}
-                </div>
-            `;
+            analysisHtml += `<div class="analysis-summary-wrong">
+                <div class="analysis-summary-title">❌ 决策问题 (${analysis.wrongParts.length})</div>`;
+            analysis.wrongParts.forEach(p => {
+                analysisHtml += `<div class="analysis-summary-item">${p}</div>`;
+            });
+            analysisHtml += `</div>`;
         }
 
         if (analysis.missedParts.length > 0) {
-            analysisHtml += `
-                <div class="analysis-section">
-                    <h5>⚠️ 遗漏的关键点</h5>
-                    ${analysis.missedParts.map(p => `<p class="missed">• ${p}</p>`).join('')}
-                </div>
-            `;
+            analysisHtml += `<div class="analysis-summary-missed">
+                <div class="analysis-summary-title">⚠️ 遗漏信息 (${analysis.missedParts.length})</div>`;
+            analysis.missedParts.forEach(p => {
+                analysisHtml += `<div class="analysis-summary-item">${p}</div>`;
+            });
+            analysisHtml += `</div>`;
+        }
+
+        if (analysis.teacherReview.knowledge.length > 0) {
+            analysisHtml += `<div class="teacher-review-section" style="background: linear-gradient(135deg, #e3f2fd 0%, #fff 100%); border-left-color: var(--info-color);">
+                <h4 style="color: #1565c0;">📚 相关知识点</h4>`;
+            analysis.teacherReview.knowledge.forEach(item => {
+                analysisHtml += `<div class="teacher-review-item knowledge" style="color: #1565c0;">${item}</div>`;
+            });
+            analysisHtml += `</div>`;
         }
 
         analysisHtml += `
@@ -554,29 +603,29 @@ const App = {
 
         resultEl.classList.remove('hidden');
         resultEl.scrollIntoView({ behavior: 'smooth' });
-
-        GameState.lastResult = {
-            caseData: GameState.currentCase,
-            selectedTriage: GameState.selectedTriage,
-            askedQuestions: [...GameState.askedQuestions],
-            revealedRisks: [...GameState.revealedRisks],
-            scores: scores
-        };
     },
 
-    saveToWrongAnswers: function() {
+    manualSaveToWrongAnswers: function() {
         if (!GameState.lastResult) return;
 
-        const { caseData, selectedTriage, askedQuestions, revealedRisks, scores } = GameState.lastResult;
+        const { caseData, selectedTriage, askedQuestions, revealedRisks, scores, analysis } = GameState.lastResult;
+        
+        const alreadySaved = GameLogic.getWrongAnswers().some(w => w.caseId === caseData.id);
+        if (alreadySaved) {
+            this.showModal('提示', '该案例已在错题集中。');
+            return;
+        }
+
         const saved = GameLogic.saveToWrongAnswers(
-            caseData, selectedTriage, askedQuestions, revealedRisks, scores
+            caseData, selectedTriage, askedQuestions, revealedRisks, scores, true, analysis
         );
 
         if (saved) {
             this.showModal('提示', '已成功加入错题集！');
             GameState.wrongAnswers = GameLogic.getWrongAnswers();
-        } else {
-            this.showModal('提示', '该案例已在错题集中，无需重复添加。');
+            const btn = document.getElementById('saveWrongBtn');
+            btn.textContent = '✅ 已加入错题集';
+            btn.disabled = true;
         }
     },
 
@@ -585,7 +634,7 @@ const App = {
         const wrongAnswers = GameLogic.getWrongAnswers();
 
         if (wrongAnswers.length === 0) {
-            wrongListEl.innerHTML = '<p class="no-data">暂无错题记录，继续加油！</p>';
+            wrongListEl.innerHTML = '<p class="no-data">🎉 暂无错题记录，你做得很棒！</p>';
             return;
         }
 
@@ -594,23 +643,38 @@ const App = {
             const correctPath = GameLogic.getTriagePathInfo(wrong.correctTriage);
             const totalScore = wrong.scores.triageScore + wrong.scores.riskScore + wrong.scores.politeScore;
             const maxScore = wrong.scores.maxTriageScore + wrong.scores.maxRiskScore + wrong.scores.maxPoliteScore;
+            const isTriageError = wrong.errorType === 'triage_error';
+            const wrongCardClass = isTriageError ? '' : 'risk-type';
+            const errorTypeLabel = isTriageError ? '分诊错误' : '风险漏失严重';
 
             return `
-                <div class="wrong-card" data-wrong-id="${wrong.id}">
+                <div class="wrong-card ${wrongCardClass}" data-wrong-id="${wrong.id}">
                     <div class="wrong-card-header">
-                        <h3>${wrong.caseName} · ${wrong.caseProject}</h3>
+                        <h3>
+                            <span class="error-type-tag ${isTriageError ? 'triage' : 'risk'}">${errorTypeLabel}</span>
+                            ${wrong.caseName} · ${wrong.caseProject}
+                        </h3>
                         <span class="wrong-date">${wrong.date}</span>
                     </div>
                     <div class="wrong-card-content">
                         <p><strong>案例：</strong>${wrong.caseSubtitle}</p>
-                        <p><strong>您的选择：</strong>${selectedPath?.name || '未知'} <span class="wrong">→ 错误</span></p>
-                        <p><strong>正确选择：</strong>${correctPath?.name || '未知'} <span class="correct">→ 正确</span></p>
-                        <p><strong>得分：</strong>${totalScore}/${maxScore}</p>
+                        <p>
+                            <strong>您的选择：</strong>${selectedPath?.name || '未知'}
+                            ${isTriageError ? 
+                                `<span style="color: var(--danger-color);">（正确应是：${correctPath?.name || '未知'}）</span>` :
+                                `<span style="color: var(--success-color);">（分诊正确）</span>`
+                            }
+                        </p>
+                        <p>
+                            <strong>风险漏失：</strong>
+                            高危漏${wrong.dangerMissed || 0}个，中危漏${wrong.warningMissed || 0}个
+                        </p>
+                        <p><strong>本次得分：</strong>${totalScore}/${maxScore}分</p>
                     </div>
                     <div class="wrong-card-actions">
                         <button class="btn btn-primary" onclick="App.practiceWrongCase('${wrong.caseId}')">🔄 重新练习</button>
-                        <button class="btn btn-secondary" onclick="App.viewWrongAnalysis('${wrong.id}')">📖 查看解析</button>
-                        <button class="btn btn-danger" onclick="App.removeWrongAnswer('${wrong.id}')">🗑️ 删除</button>
+                        <button class="btn btn-secondary" onclick="App.viewWrongAnalysis('${wrong.id}')">📖 详细解析</button>
+                        <button class="btn btn-danger" onclick="App.removeWrongAnswer('${wrong.id}')">🗑️ 移除</button>
                     </div>
                 </div>
             `;
@@ -640,40 +704,71 @@ const App = {
             <h3 style="margin-bottom: 16px; color: var(--primary-color);">${caseData.name} - ${caseData.project} 详细解析</h3>
         `;
 
-        if (analysis.correctParts.length > 0) {
-            analysisHtml += `
-                <div class="analysis-section" style="margin-bottom: 16px; padding-left: 16px; border-left: 3px solid var(--success-color);">
-                    <h5 style="color: var(--success-color); margin-bottom: 8px;">✅ 做得好的地方</h5>
-                    ${analysis.correctParts.map(p => `<p style="color: var(--text-secondary); line-height: 1.8;">• ${p}</p>`).join('')}
-                </div>
-            `;
+        analysisHtml += `<div class="teacher-review-section" style="margin-bottom: 16px;">
+            <h4>👩‍🏫 培训老师复盘</h4>`;
+        if (analysis.teacherReview.praise.length > 0) {
+            analysis.teacherReview.praise.forEach(item => {
+                analysisHtml += `<div class="teacher-review-item praise">${item}</div>`;
+            });
+        }
+        if (analysis.teacherReview.warn.length > 0) {
+            analysis.teacherReview.warn.forEach(item => {
+                analysisHtml += `<div class="teacher-review-item warn">${item}</div>`;
+            });
+        }
+        if (analysis.teacherReview.flow.length > 0) {
+            analysis.teacherReview.flow.forEach(item => {
+                analysisHtml += `<div class="teacher-review-item flow">${item}</div>`;
+            });
+        }
+        analysisHtml += `</div>`;
+
+        if (analysis.contraindicationLessons.length > 0) {
+            analysis.contraindicationLessons.forEach(lesson => {
+                analysisHtml += `
+                    <div class="contraindication-lesson" style="margin-bottom: 16px;">
+                        <h5>${lesson.title} <span class="importance-tag">${lesson.importance}</span></h5>
+                        <p><strong>为什么重要：</strong>${lesson.why}</p>
+                        <p class="consequence">⚠️ ${lesson.consequence}</p>
+                    </div>
+                `;
+            });
         }
 
         if (analysis.missedParts.length > 0) {
             analysisHtml += `
-                <div class="analysis-section" style="margin-bottom: 16px; padding-left: 16px; border-left: 3px solid var(--warning-color);">
-                    <h5 style="color: var(--warning-color); margin-bottom: 8px;">⚠️ 遗漏的关键点</h5>
-                    ${analysis.missedParts.map(p => `<p style="color: var(--text-secondary); line-height: 1.8;">• ${p}</p>`).join('')}
+                <div style="background: #fff3e0; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid var(--warning-color);">
+                    <h4 style="color: var(--warning-color); margin-bottom: 8px;">⚠️ 遗漏的关键点</h4>
+                    ${analysis.missedParts.map(p => `<p style="line-height: 1.8; color: var(--text-secondary); margin: 4px 0;">${p}</p>`).join('')}
+                </div>
+            `;
+        }
+
+        if (analysis.teacherReview.knowledge.length > 0) {
+            analysisHtml += `
+                <div style="background: #e3f2fd; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid var(--info-color);">
+                    <h4 style="color: var(--info-color); margin-bottom: 8px;">📚 相关知识点</h4>
+                    ${analysis.teacherReview.knowledge.map(item => `<p style="line-height: 1.8; color: #1565c0; margin: 4px 0;">${item}</p>`).join('')}
                 </div>
             `;
         }
 
         analysisHtml += `
-            <div class="analysis-section" style="margin-bottom: 16px; padding-left: 16px; border-left: 3px solid var(--danger-color);">
-                <h5 style="color: var(--danger-color); margin-bottom: 8px;">🚨 重要风险提示</h5>
-                <p style="color: var(--text-secondary); line-height: 1.8;">${analysis.riskWarning}</p>
+            <div style="background: #ffebee; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid var(--danger-color);">
+                <h4 style="color: var(--danger-color); margin-bottom: 8px;">🚨 重要风险提示</h4>
+                <p style="line-height: 1.8; color: var(--text-secondary);">${analysis.riskWarning}</p>
             </div>
-            <div class="analysis-section" style="padding-left: 16px; border-left: 3px solid var(--info-color);">
-                <h5 style="color: var(--info-color); margin-bottom: 8px;">📋 标准操作流程</h5>
-                <p style="color: var(--text-secondary); line-height: 1.8;">${analysis.bestPractice}</p>
+            <div style="background: #e8f5e9; padding: 12px 16px; border-radius: 8px; border-left: 4px solid var(--success-color);">
+                <h4 style="color: var(--success-color); margin-bottom: 8px;">📋 标准操作流程</h4>
+                <p style="line-height: 1.8; color: var(--text-secondary);">${analysis.bestPractice}</p>
             </div>
         `;
 
-        this.showModal('错题解析', analysisHtml);
+        this.showModal('错题详细解析', analysisHtml);
     },
 
     removeWrongAnswer: function(wrongId) {
-        if (confirm('确定要删除这条错题记录吗？')) {
+        if (confirm('确定要从错题集中移除这条记录吗？')) {
             GameLogic.removeFromWrongAnswers(wrongId);
             this.renderWrongList();
         }
@@ -682,7 +777,7 @@ const App = {
     practiceWrongAnswers: function() {
         const wrongAnswers = GameLogic.getWrongAnswers();
         if (wrongAnswers.length === 0) {
-            this.showModal('提示', '暂无错题记录，不需要练习！');
+            this.showModal('提示', '📚 错题集是空的，你是学霸！继续保持！');
             return;
         }
 
@@ -739,6 +834,153 @@ const App = {
         `).join('');
     },
 
+    renderSuggestion: function() {
+        const suggestionEl = document.getElementById('suggestionContent');
+        const caseData = GameState.currentCase;
+
+        if (!caseData) {
+            suggestionEl.innerHTML = '<p class="no-data">💡 请先在案例大厅选择一个顾客案例，系统将为您推荐合适的面诊路径和医生</p>';
+            return;
+        }
+
+        const correctPath = GameLogic.getTriagePathInfo(caseData.correctTriage);
+        const triageRelations = {
+            'nurse': ['plastic', 'dermatology', 'injection'],
+            'plastic': ['nurse', 'consultant'],
+            'dermatology': ['nurse', 'consultant'],
+            'injection': ['nurse', 'consultant'],
+            'consultant': ['nurse', 'plastic', 'dermatology', 'injection']
+        };
+        const alternativePaths = triageRelations[caseData.correctTriage] || [];
+
+        let html = '';
+
+        html += `<div class="suggestion-section">
+            <h3>🎯 推荐分诊路径</h3>`;
+
+        html += `<div class="suggestion-path-card recommended">
+            <div class="suggestion-path-header">
+                <div class="suggestion-path-icon">${correctPath.icon}</div>
+                <div class="suggestion-path-info">
+                    <h4>${correctPath.name} <span class="suggestion-path-tag best">最佳选择</span></h4>
+                    <p>${correctPath.description}</p>
+                </div>
+            </div>
+            <div class="suggestion-path-reason">
+                <strong>为什么选这个：</strong>${caseData.triageReason}
+            </div>
+        </div>`;
+
+        alternativePaths.forEach(pathId => {
+            const path = GameLogic.getTriagePathInfo(pathId);
+            if (!path) return;
+            html += `<div class="suggestion-path-card">
+                <div class="suggestion-path-header">
+                    <div class="suggestion-path-icon">${path.icon}</div>
+                    <div class="suggestion-path-info">
+                        <h4>${path.name} <span class="suggestion-path-tag alternative">可接受</span></h4>
+                        <p>${path.description}</p>
+                    </div>
+                </div>
+                <div class="suggestion-path-reason">
+                    <strong>适用场景：</strong>${path.when}
+                </div>
+            </div>`;
+        });
+
+        const otherPaths = GameData.triagePaths.filter(p => 
+            p.id !== caseData.correctTriage && !alternativePaths.includes(p.id)
+        );
+        otherPaths.forEach(path => {
+            html += `<div class="suggestion-path-card not-recommended">
+                <div class="suggestion-path-header">
+                    <div class="suggestion-path-icon">${path.icon}</div>
+                    <div class="suggestion-path-info">
+                        <h4>${path.name} <span class="suggestion-path-tag not-ok">不建议</span></h4>
+                        <p>${path.description}</p>
+                    </div>
+                </div>
+                <div class="suggestion-path-reason">
+                    <strong>为什么不直接选：</strong>本案例存在重要风险因素，需要先做术前检查/评估，直接见医生可能忽略禁忌症，增加医疗风险。
+                </div>
+            </div>`;
+        });
+
+        html += `</div>`;
+
+        html += `<div class="suggestion-section">
+            <h3>👨‍⚕️ 推荐面诊医生</h3>`;
+
+        const recommendedDoctors = GameData.doctors.filter(d => {
+            if (caseData.department === 'plastic') return d.department === 'plastic';
+            if (caseData.department === 'dermatology') return d.department === 'dermatology';
+            if (caseData.department === 'injection') return d.department === 'injection';
+            if (caseData.correctTriage === 'consultant') return d.department === 'consultant';
+            return d.department === caseData.department || d.department === caseData.correctTriage;
+        });
+
+        if (recommendedDoctors.length === 0) {
+            recommendedDoctors.push(GameData.doctors.find(d => d.department === caseData.department) || GameData.doctors[0]);
+        }
+
+        recommendedDoctors.forEach(doc => {
+            html += `<div class="recommended-doctor-card">
+                <div class="recommended-doctor-avatar">${doc.avatar}</div>
+                <div class="recommended-doctor-info">
+                    <h4>${doc.name}</h4>
+                    <p class="title">${doc.title}</p>
+                    <p class="reason">${doc.specialty}</p>
+                    <span class="match-tag">⭐ 擅长：${doc.tags.slice(0, 2).join('、')}</span>
+                </div>
+            </div>`;
+        });
+
+        html += `</div>`;
+
+        if (caseData.correctTriage === 'nurse') {
+            html += `<div class="suggestion-section">
+                <h3>🚨 为什么不能跳过护士预检？</h3>
+                <div class="suggestion-knowledge-box">
+                    <h4>⚠️ 护士预检是安全第一道防线</h4>
+                    <p>本案例顾客存在重要的风险因素，必须先由护士完成以下工作：</p>
+                    <ul class="suggestion-checklist" style="margin-top: 12px;">
+                        <li class="must">测量生命体征（血压、心率、体温）</li>
+                        <li class="must">抽血做术前常规检查（血常规、凝血四项、传染病筛查）</li>
+                        <li class="must">确认基础疾病控制情况（高血压、糖尿病等）</li>
+                        <li class="must">评估当前身体状况是否适合当天治疗</li>
+                        <li class="should">完善病史记录，整理给主治医生参考</li>
+                        <li class="should">术前照片拍摄、基础数据测量</li>
+                    </ul>
+                    <p style="margin-top: 12px;"><strong>跳过预检的风险：</strong>医生面诊时缺乏客观检查数据，可能遗漏重要禁忌症，导致手术风险大幅增加，甚至出现医疗事故。</p>
+                </div>
+            </div>`;
+        }
+
+        html += `<div class="suggestion-section">
+            <h3>📋 必问清单检查</h3>
+            <ul class="suggestion-checklist">`;
+
+        const requiredQuestions = GameData.keyQuestions.filter(q => q.required);
+        const optionalQuestions = GameData.keyQuestions.filter(q => !q.required);
+
+        requiredQuestions.forEach(q => {
+            const importance = questionImportance[q.id];
+            html += `<li class="must"><strong>${q.category}</strong>（${importance?.importance || '必问'}）：${q.question}</li>`;
+        });
+
+        optionalQuestions.forEach(q => {
+            const isRelevant = GameLogic.isQuestionRelevantToCase(q.id, caseData);
+            if (isRelevant) {
+                const importance = questionImportance[q.id];
+                html += `<li class="should"><strong>${q.category}</strong>（${importance?.importance || '建议'}）：${q.question}</li>`;
+            }
+        });
+
+        html += `</ul></div>`;
+
+        suggestionEl.innerHTML = html;
+    },
+
     renderCustomerProfile: function() {
         const profileEl = document.getElementById('customerProfile');
         const caseData = GameState.currentCase;
@@ -775,7 +1017,7 @@ const App = {
         `;
 
         if (Object.keys(collectedInfo).length > 0) {
-            html += `<h4 style="margin: 16px 0 12px; color: var(--info-color);">已收集信息</h4>`;
+            html += `<h4 style="margin: 16px 0 12px; color: var(--info-color);">✅ 已收集信息</h4>`;
             Object.values(collectedInfo).forEach(info => {
                 html += `
                     <div class="detail-item">
@@ -787,9 +1029,8 @@ const App = {
         }
 
         if (revealedRisks.length > 0) {
-            html += `<h4 style="margin: 16px 0 12px; color: var(--danger-color);">已发现风险 (${revealedRisks.length}/${caseData.hiddenRisks.length})</h4>`;
+            html += `<h4 style="margin: 16px 0 12px; color: var(--danger-color);">🚨 已发现风险 (${revealedRisks.length}/${caseData.hiddenRisks.length})</h4>`;
             revealedRisks.forEach(risk => {
-                const severityClass = risk.severity === 'danger' ? 'danger' : 'warning';
                 html += `
                     <div class="detail-item">
                         <span class="detail-label">风险等级</span>
@@ -810,9 +1051,9 @@ const App = {
         if (revealedRisks.length < caseData.hiddenRisks.length) {
             html += `
                 <div class="detail-item" style="margin-top: 16px;">
-                    <span class="detail-label" style="color: var(--warning-color);">风险提示</span>
+                    <span class="detail-label" style="color: var(--warning-color);">💡 提示</span>
                     <span class="detail-value" style="color: var(--warning-color);">
-                        还有 ${caseData.hiddenRisks.length - revealedRisks.length} 条隐藏风险未发现，请继续询问！
+                        还有 ${caseData.hiddenRisks.length - revealedRisks.length} 条隐藏风险未发现，建议继续追问！
                     </span>
                 </div>
             `;
@@ -822,7 +1063,8 @@ const App = {
     },
 
     renderRanking: function() {
-        const rankings = GameLogic.getRankings();
+        const rankData = GameLogic.getRankings();
+        const rankings = rankData.rankings;
         
         const first = rankings[0];
         const second = rankings[1];
@@ -846,23 +1088,65 @@ const App = {
             document.querySelector('#podiumThird .podium-score').textContent = third.score;
         }
 
+        document.getElementById('myCurrentRank').textContent = rankData.myRank;
+        document.getElementById('myLastRank').textContent = rankData.lastRank > 0 ? rankData.lastRank : '--';
+        document.getElementById('myTotalScore').textContent = rankData.totalScore;
+        document.getElementById('myLastScore').textContent = rankData.lastScore > 0 ? rankData.lastScore : '--';
+        document.getElementById('myCompletedCount').textContent = rankData.completedCount + '例';
+
+        const badgeEl = document.getElementById('rankChangeBadge');
+        if (rankData.lastRank > 0 && rankData.rankChange !== 0) {
+            badgeEl.classList.remove('hidden');
+            if (rankData.rankChange > 0) {
+                badgeEl.className = 'rank-change-badge up';
+                badgeEl.textContent = `↑ 上升${rankData.rankChange}名`;
+            } else {
+                badgeEl.className = 'rank-change-badge down';
+                badgeEl.textContent = `↓ 下降${Math.abs(rankData.rankChange)}名`;
+            }
+        } else if (rankData.lastRank > 0) {
+            badgeEl.classList.remove('hidden');
+            badgeEl.className = 'rank-change-badge same';
+            badgeEl.textContent = '排名不变';
+        } else {
+            badgeEl.classList.add('hidden');
+        }
+
+        const recentScoresEl = document.getElementById('recentScoresTags');
+        if (rankData.recentScores && rankData.recentScores.length > 0) {
+            recentScoresEl.innerHTML = rankData.recentScores.map(s => {
+                let cls = 'low';
+                if (s.score >= 80) cls = 'good';
+                else if (s.score >= 60) cls = 'medium';
+                return `<span class="recent-score-tag ${cls}">${s.score}分</span>`;
+            }).join('');
+        } else {
+            recentScoresEl.innerHTML = '<span style="color: var(--text-light); font-size: 13px;">暂无训练记录</span>';
+        }
+
         const listEl = document.getElementById('rankingList');
         const otherRankings = rankings.slice(3);
         
-        listEl.innerHTML = otherRankings.map((rank, index) => `
-            <div class="ranking-item ${rank.isCurrentUser ? 'current-user' : ''}">
-                <span class="rank-number">${index + 4}</span>
-                <span class="rank-avatar">${rank.avatar}</span>
-                <span class="rank-name">${rank.name}${rank.isCurrentUser ? '（我）' : ''}</span>
-                <span class="rank-score">${rank.score}分</span>
-            </div>
-        `).join('');
+        listEl.innerHTML = otherRankings.map((rank, index) => {
+            const recentScoreInfo = rank.recentScore > 0 ? 
+                `<span class="recent-score-info ${rank.recentScore >= 80 ? 'good' : ''}">(本次+${rank.recentScore})</span>` : '';
+            return `
+                <div class="ranking-item ${rank.isCurrentUser ? 'current-user' : ''}">
+                    <span class="rank-number">${index + 4}</span>
+                    <span class="rank-avatar">${rank.avatar}</span>
+                    <span class="rank-name">${rank.name}${rank.isCurrentUser ? '（我）' : ''}</span>
+                    <span class="rank-score">${rank.score}分${recentScoreInfo}</span>
+                </div>
+            `;
+        }).join('');
 
         const currentUserIndex = rankings.findIndex(r => r.isCurrentUser);
         if (currentUserIndex > 2) {
             const currentEl = listEl.querySelector('.current-user');
             if (currentEl) {
-                currentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(() => {
+                    currentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 300);
             }
         }
     },
@@ -876,7 +1160,7 @@ const App = {
     showModal: function(title, content) {
         document.getElementById('modalBody').innerHTML = `
             <h3 style="margin-bottom: 16px; color: var(--primary-color);">${title}</h3>
-            <div>${content}</div>
+            <div style="max-height: 60vh; overflow-y: auto;">${content}</div>
         `;
         document.getElementById('modal').classList.remove('hidden');
     },
