@@ -346,6 +346,45 @@ const GameLogic = {
         
         const isWrongCase = this.shouldBeWrongCase(selectedTriage, caseData.correctTriage, scores.riskScore, scores.maxRiskScore);
         
+        const weakPoints = [];
+        const pitfallGuide = [];
+        
+        if (selectedTriage !== caseData.correctTriage) {
+            weakPoints.push({ text: '分诊决策', type: 'triage' });
+            pitfallGuide.push('⚠️ 下次分诊前先问完所有必问项，再根据风险等级判断是否需要预检。不要急于分诊！');
+        }
+        
+        const requiredQ = GameData.keyQuestions.filter(q => q.required);
+        const missedRequiredCount = requiredQ.filter(q => !askedQuestions.includes(q.id)).length;
+        if (missedRequiredCount > 0) {
+            weakPoints.push({ text: '流程完整性', type: 'flow' });
+            pitfallGuide.push('🔴 记住：4个必问项是铁律，必须一个个问完，哪怕顾客说"不用那么麻烦"也要坚持。');
+        }
+        
+        const dangerMissedCount = caseData.hiddenRisks.filter(r => r.severity === 'danger').length - revealedRisks.filter(r => r.severity === 'danger').length;
+        if (dangerMissedCount > 0) {
+            weakPoints.push({ text: '高风险识别', type: 'risk' });
+            pitfallGuide.push('🚨 高风险项（出血、哺乳期、心脏病等）直接关系到手术安全，一定要问清楚并记录。');
+        }
+        
+        const warningMissedCount = caseData.hiddenRisks.filter(r => r.severity === 'warning').length - revealedRisks.filter(r => r.severity === 'warning').length;
+        if (warningMissedCount > 1) {
+            weakPoints.push({ text: '中风险意识', type: 'risk' });
+            pitfallGuide.push('🟡 中风险项虽然不一定马上出问题，但会影响术后恢复，也要完整收集。');
+        }
+        
+        if (askedQuestions.length <= 4) {
+            weakPoints.push({ text: '追问深度', type: 'depth' });
+            pitfallGuide.push('💡 只问4个必问题是不够的，补充问题能帮你发现更多隐藏信息，避免踩坑。');
+        }
+        
+        if (weakPoints.length === 0) {
+            weakPoints.push({ text: '表现优秀', type: 'excellent' });
+            pitfallGuide.push('🎉 本次表现很好，继续保持完整的流程和风险敏感性。');
+        }
+        
+        const suggestedQuestionOrder = this.getSuggestedQuestionOrder(caseData, askedQuestions);
+        
         return {
             correctParts,
             wrongParts,
@@ -361,8 +400,74 @@ const GameLogic = {
             color,
             dangerMissed,
             warningMissed,
-            isWrongCase
+            isWrongCase,
+            weakPoints,
+            suggestedQuestionOrder,
+            pitfallGuide
         };
+    },
+    
+    getSuggestedQuestionOrder: function(caseData, askedQuestions) {
+        const required = GameData.keyQuestions.filter(q => q.required);
+        const optional = GameData.keyQuestions.filter(q => !q.required);
+        
+        const ordered = [];
+        
+        required.forEach((q, idx) => {
+            const asked = askedQuestions.includes(q.id);
+            ordered.push({
+                id: q.id,
+                category: q.category,
+                order: idx + 1,
+                asked: asked,
+                isRequired: true
+            });
+        });
+        
+        const relevantOptional = optional.filter(q => this.isQuestionRelevantToCase(q.id, caseData));
+        relevantOptional.forEach((q, idx) => {
+            const asked = askedQuestions.includes(q.id);
+            ordered.push({
+                id: q.id,
+                category: q.category,
+                order: required.length + idx + 1,
+                asked: asked,
+                isRequired: false
+            });
+        });
+        
+        return ordered;
+    },
+    
+    findSimilarCases: function(currentCase) {
+        const allCases = GameData.cases;
+        const similar = [];
+        
+        allCases.forEach(c => {
+            if (c.id === currentCase.id) return;
+            
+            let similarity = 0;
+            
+            if (c.department === currentCase.department) similarity += 30;
+            if (c.hiddenRisks.length > 0 && currentCase.hiddenRisks.length > 0) similarity += 20;
+            if ((c.correctTriage === 'nurse' && currentCase.correctTriage !== 'nurse') ||
+                (c.correctTriage !== 'nurse' && currentCase.correctTriage === 'nurse')) {
+                similarity += 30;
+            }
+            if ((c.correctTriage === 'senior' && currentCase.correctTriage !== 'senior') ||
+                (c.correctTriage !== 'senior' && currentCase.correctTriage === 'senior')) {
+                similarity += 20;
+            }
+            
+            if (similarity >= 50) {
+                similar.push({
+                    ...c,
+                    similarity: similarity
+                });
+            }
+        });
+        
+        return similar.sort((a, b) => b.similarity - a.similarity).slice(0, 3);
     },
     
     isQuestionRelevantToCase: function(questionId, caseData) {
@@ -483,14 +588,56 @@ const GameLogic = {
     },
 
     saveScore: function(score) {
+        const beforeRank = this.getMyRanking();
+        localStorage.setItem('beforeRank', beforeRank.toString());
+        
         const currentScore = parseInt(localStorage.getItem('totalScore') || '0');
         const newScore = currentScore + score;
         localStorage.setItem('totalScore', newScore.toString());
         
-        const lastRank = this.getMyRanking();
-        localStorage.setItem('lastRank', lastRank.toString());
+        const afterRank = this.getMyRanking();
+        localStorage.setItem('lastRank', afterRank.toString());
+        
+        const rankChange = beforeRank - afterRank;
+        localStorage.setItem('lastRankChange', rankChange.toString());
         
         return newScore;
+    },
+    
+    getBeforeRank: function() {
+        return parseInt(localStorage.getItem('beforeRank') || '0');
+    },
+    
+    getLastRankChange: function() {
+        return parseInt(localStorage.getItem('lastRankChange') || '0');
+    },
+    
+    saveLastSessionRank: function(beforeRank, afterRank, score) {
+        const sessionRecord = {
+            beforeRank: beforeRank,
+            afterRank: afterRank,
+            rankChange: beforeRank - afterRank,
+            score: score,
+            timestamp: new Date().toISOString(),
+            date: new Date().toLocaleDateString('zh-CN')
+        };
+        
+        localStorage.setItem('lastSessionRank', JSON.stringify(sessionRecord));
+        
+        const history = JSON.parse(localStorage.getItem('rankHistory') || '[]');
+        history.unshift(sessionRecord);
+        localStorage.setItem('rankHistory', JSON.stringify(history.slice(0, 20)));
+        
+        return sessionRecord;
+    },
+    
+    getLastSessionRank: function() {
+        const data = localStorage.getItem('lastSessionRank');
+        return data ? JSON.parse(data) : null;
+    },
+    
+    getRankHistory: function() {
+        return JSON.parse(localStorage.getItem('rankHistory') || '[]');
     },
 
     getScore: function() {
@@ -506,12 +653,18 @@ const GameLogic = {
     },
 
     saveCompletedCase: function(caseId, score) {
+        const beforeRank = this.getBeforeRank();
+        const afterRank = this.getMyRanking();
+        
         const completed = JSON.parse(localStorage.getItem('completedCases') || '[]');
         const caseRecord = {
             caseId,
             score,
             timestamp: new Date().toISOString(),
-            date: new Date().toLocaleDateString('zh-CN')
+            date: new Date().toLocaleDateString('zh-CN'),
+            beforeRank: beforeRank,
+            afterRank: afterRank,
+            rankChange: beforeRank - afterRank
         };
         completed.unshift(caseRecord);
         
@@ -520,6 +673,7 @@ const GameLogic = {
         localStorage.setItem('recentScores', JSON.stringify(recent));
         
         this.saveLastScore(score);
+        this.saveLastSessionRank(beforeRank, afterRank, score);
         
         return completed;
     },
@@ -562,6 +716,8 @@ const GameLogic = {
         const lastScore = this.getLastScore();
         const userName = localStorage.getItem('playerName') || '新咨询师';
         const recentScores = this.getRecentScores();
+        const lastSession = this.getLastSessionRank();
+        const rankHistory = this.getRankHistory();
         
         const allRankings = [
             ...GameData.rankings.map(r => ({
@@ -594,7 +750,10 @@ const GameLogic = {
             lastScore: lastScore,
             totalScore: userScore,
             completedCount: this.getCompletedCases().length,
-            recentScores: recentScores.slice(0, 5)
+            recentScores: recentScores.slice(0, 5),
+            lastSession: lastSession,
+            rankHistory: rankHistory.slice(0, 10),
+            beforeRank: this.getBeforeRank()
         };
     },
 

@@ -62,9 +62,7 @@ const App = {
             self.submitTriage();
         });
 
-        document.getElementById('saveWrongBtn').addEventListener('click', function() {
-            self.manualSaveToWrongAnswers();
-        });
+
 
         document.getElementById('nextCaseBtn').addEventListener('click', function() {
             self.nextCase();
@@ -135,6 +133,8 @@ const App = {
             this.renderCustomerProfile();
         } else if (tabName === 'suggestion') {
             this.renderSuggestion();
+        } else if (tabName === 'compare') {
+            this.renderCompare();
         }
     },
 
@@ -477,7 +477,7 @@ const App = {
 
         GameLogic.saveCompletedCase(caseData.id, totalScore);
 
-        GameLogic.autoSaveWrongCase(caseData, selectedTriage, askedQuestions, revealedRisks, scores, analysis);
+        const isWrongCase = GameLogic.autoSaveWrongCase(caseData, selectedTriage, askedQuestions, revealedRisks, scores, analysis);
 
         GameState.lastResult = {
             caseData: caseData,
@@ -489,12 +489,12 @@ const App = {
         };
 
         const saveWrongBtn = document.getElementById('saveWrongBtn');
-        if (analysis.isWrongCase) {
-            saveWrongBtn.textContent = '✅ 已自动加入错题集';
+        if (isWrongCase) {
+            saveWrongBtn.style.display = 'inline-block';
+            saveWrongBtn.textContent = '✅ 已自动加入错题集（风险漏失严重）';
             saveWrongBtn.disabled = true;
         } else {
-            saveWrongBtn.textContent = '📚 手动加入错题集';
-            saveWrongBtn.disabled = false;
+            saveWrongBtn.style.display = 'none';
         }
     },
 
@@ -605,30 +605,6 @@ const App = {
         resultEl.scrollIntoView({ behavior: 'smooth' });
     },
 
-    manualSaveToWrongAnswers: function() {
-        if (!GameState.lastResult) return;
-
-        const { caseData, selectedTriage, askedQuestions, revealedRisks, scores, analysis } = GameState.lastResult;
-        
-        const alreadySaved = GameLogic.getWrongAnswers().some(w => w.caseId === caseData.id);
-        if (alreadySaved) {
-            this.showModal('提示', '该案例已在错题集中。');
-            return;
-        }
-
-        const saved = GameLogic.saveToWrongAnswers(
-            caseData, selectedTriage, askedQuestions, revealedRisks, scores, true, analysis
-        );
-
-        if (saved) {
-            this.showModal('提示', '已成功加入错题集！');
-            GameState.wrongAnswers = GameLogic.getWrongAnswers();
-            const btn = document.getElementById('saveWrongBtn');
-            btn.textContent = '✅ 已加入错题集';
-            btn.disabled = true;
-        }
-    },
-
     renderWrongList: function() {
         const wrongListEl = document.getElementById('wrongList');
         const wrongAnswers = GameLogic.getWrongAnswers();
@@ -646,6 +622,18 @@ const App = {
             const isTriageError = wrong.errorType === 'triage_error';
             const wrongCardClass = isTriageError ? '' : 'risk-type';
             const errorTypeLabel = isTriageError ? '分诊错误' : '风险漏失严重';
+            const riskPercentage = Math.round((wrong.scores.riskScore / wrong.scores.maxRiskScore) * 100);
+
+            let extraInfo = '';
+            if (!isTriageError) {
+                extraInfo = `
+                    <div style="background: #e8f5e9; padding: 10px 12px; border-radius: 6px; margin-top: 8px; border-left: 3px solid var(--success-color);">
+                        <p style="color: #2e7d32; font-size: 13px; margin: 0;">
+                            ✅ <strong>分诊正确</strong>，但因<strong>风险得分仅 ${riskPercentage}%</strong>（高危漏失太多），自动进入错题集
+                        </p>
+                    </div>
+                `;
+            }
 
             return `
                 <div class="wrong-card ${wrongCardClass}" data-wrong-id="${wrong.id}">
@@ -661,15 +649,17 @@ const App = {
                         <p>
                             <strong>您的选择：</strong>${selectedPath?.name || '未知'}
                             ${isTriageError ? 
-                                `<span style="color: var(--danger-color);">（正确应是：${correctPath?.name || '未知'}）</span>` :
-                                `<span style="color: var(--success-color);">（分诊正确）</span>`
+                                `<span style="color: var(--danger-color); font-weight: 500;">❌ （正确应是：${correctPath?.name || '未知'}）</span>` :
+                                `<span style="color: var(--success-color); font-weight: 500;">✅ （分诊正确）</span>`
                             }
                         </p>
                         <p>
                             <strong>风险漏失：</strong>
-                            高危漏${wrong.dangerMissed || 0}个，中危漏${wrong.warningMissed || 0}个
+                            <span style="color: var(--danger-color); font-weight: 500;">高危漏${wrong.dangerMissed || 0}个</span>，
+                            <span style="color: var(--warning-color); font-weight: 500;">中危漏${wrong.warningMissed || 0}个</span>
                         </p>
-                        <p><strong>本次得分：</strong>${totalScore}/${maxScore}分</p>
+                        <p><strong>本次得分：</strong>${totalScore}/${maxScore}分 （风险得分：${wrong.scores.riskScore}/${wrong.scores.maxRiskScore}分）</p>
+                        ${extraInfo}
                     </div>
                     <div class="wrong-card-actions">
                         <button class="btn btn-primary" onclick="App.practiceWrongCase('${wrong.caseId}')">🔄 重新练习</button>
@@ -752,6 +742,52 @@ const App = {
                 </div>
             `;
         }
+
+        const weakPointLabels = analysis.weakPoints.map(wp => {
+            const labelColors = {
+                triage: { color: 'danger', text: '🚨' },
+                flow: { color: 'warning', text: '📋' },
+                risk: { color: 'danger', text: '⚠️' },
+                depth: { color: 'info', text: '💡' },
+                excellent: { color: 'success', text: '🎉' }
+            };
+            const style = labelColors[wp.type] || labelColors.risk;
+            return `<span class="weak-point-tag" style="background: ${style.color === 'danger' ? '#ffebee' : style.color === 'warning' ? '#fff3e0' : style.color === 'success' ? '#e8f5e9' : '#e3f2fd'}; color: ${style.color === 'danger' ? '#c62828' : style.color === 'warning' ? '#e65100' : style.color === 'success' ? '#2e7d32' : '#1565c0'}; padding: 4px 12px; border-radius: 20px; font-size: 13px; display: inline-block; margin: 4px 4px 4px 0;">${style.text} ${wp.text}</span>`;
+        }).join('');
+
+        analysisHtml += `
+            <div class="weak-points-section" style="background: #f5f5f5; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+                <h4 style="margin-bottom: 12px;">🎯 薄弱点标签</h4>
+                <div>${weakPointLabels}</div>
+            </div>
+        `;
+
+        analysisHtml += `
+            <div class="suggested-order-section" style="background: #fff8e1; padding: 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid var(--warning-color);">
+                <h4 style="color: var(--warning-color); margin-bottom: 12px;">📝 建议追问顺序</h4>
+                <p style="color: var(--text-secondary); margin-bottom: 12px;">下次练习时，建议按以下顺序完整询问：</p>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    ${analysis.suggestedQuestionOrder.map(q => `
+                        <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: ${q.asked ? '#e8f5e9' : '#ffebee'}; border-radius: 6px;">
+                            <span style="background: ${q.isRequired ? '#c62828' : '#fb8c00'}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${q.order}</span>
+                            <span style="flex: 1; ${q.asked ? 'text-decoration: line-through; opacity: 0.6;' : ''}">${q.isRequired ? '🔴 必问：' : '🟡 建议：'}${q.category}</span>
+                            <span style="font-size: 13px; color: ${q.asked ? 'var(--success-color)' : 'var(--danger-color)'}; font-weight: 500;">${q.asked ? '✅ 已问' : '❌ 漏问'}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+
+        analysisHtml += `
+            <div class="pitfall-guide-section" style="background: #ffebee; padding: 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid var(--danger-color);">
+                <h4 style="color: var(--danger-color); margin-bottom: 12px;">⚠️ 下次练习要重点避开的错误</h4>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    ${analysis.pitfallGuide.map(p => `
+                        <div style="padding: 8px 12px; background: white; border-radius: 6px; line-height: 1.6;">${p}</div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
 
         analysisHtml += `
             <div style="background: #ffebee; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid var(--danger-color);">
@@ -845,7 +881,7 @@ const App = {
 
         const correctPath = GameLogic.getTriagePathInfo(caseData.correctTriage);
         const triageRelations = {
-            'nurse': ['plastic', 'dermatology', 'injection'],
+            'nurse': [],
             'plastic': ['nurse', 'consultant'],
             'dermatology': ['nurse', 'consultant'],
             'injection': ['nurse', 'consultant'],
@@ -892,6 +928,12 @@ const App = {
             p.id !== caseData.correctTriage && !alternativePaths.includes(p.id)
         );
         otherPaths.forEach(path => {
+            let notRecommendReason = '本案例存在重要风险因素，需要先做术前检查/评估，直接见医生可能忽略禁忌症，增加医疗风险。';
+            
+            if (caseData.correctTriage === 'nurse') {
+                notRecommendReason = '🚨 <strong>绝对不建议跳过护士预检直接见医生！</strong>本案例顾客存在重要的风险因素（如凝血问题、基础疾病、哺乳期等），必须先由护士完成生命体征测量、术前抽血、基础疾病确认等6项检查，医生面诊时才能有客观数据支持，避免遗漏禁忌症导致医疗风险。';
+            }
+            
             html += `<div class="suggestion-path-card not-recommended">
                 <div class="suggestion-path-header">
                     <div class="suggestion-path-icon">${path.icon}</div>
@@ -901,7 +943,7 @@ const App = {
                     </div>
                 </div>
                 <div class="suggestion-path-reason">
-                    <strong>为什么不直接选：</strong>本案例存在重要风险因素，需要先做术前检查/评估，直接见医生可能忽略禁忌症，增加医疗风险。
+                    <strong>为什么不直接选：</strong>${notRecommendReason}
                 </div>
             </div>`;
         });
@@ -1062,6 +1104,140 @@ const App = {
         profileEl.innerHTML = html;
     },
 
+    renderCompare: function() {
+        const compareEl = document.getElementById('compareContent');
+        const caseData = GameState.currentCase;
+
+        if (!caseData) {
+            compareEl.innerHTML = '<p class="no-data">🔄 请先在案例大厅选择一个顾客案例，系统将为您匹配相似案例进行对比学习</p>';
+            return;
+        }
+
+        const similarCases = GameLogic.findSimilarCases(caseData);
+
+        if (similarCases.length === 0) {
+            compareEl.innerHTML = '<p class="no-data">暂无足够的相似案例进行对比，请先完成更多案例</p>';
+            return;
+        }
+
+        const currentPath = GameLogic.getTriagePathInfo(caseData.correctTriage);
+        const currentDept = GameData.departments?.find(d => d.id === caseData.department)?.name || caseData.department;
+
+        let html = `
+            <div class="compare-section" style="margin-bottom: 20px;">
+                <h3 style="margin-bottom: 16px;">🔄 案例对比学习</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px; line-height: 1.6;">
+                    通过对比相似案例，理解为什么有的需要先护士预检、有的可以直接皮肤科，有的需要资深咨询师介入。学习分诊的边界判断。
+                </p>
+            </div>
+
+            <div class="compare-current-case" style="background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 2px solid var(--primary-color);">
+                <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 12px;">
+                    <div style="font-size: 48px;">${caseData.avatar}</div>
+                    <div style="flex: 1;">
+                        <h3 style="margin-bottom: 4px;">当前案例：${caseData.name} · ${caseData.age}岁</h3>
+                        <p style="color: var(--text-secondary);">${caseData.subtitle}</p>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+                    <div style="background: white; padding: 12px; border-radius: 8px;">
+                        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">项目</p>
+                        <p style="font-weight: 500;">${caseData.project}</p>
+                    </div>
+                    <div style="background: white; padding: 12px; border-radius: 8px;">
+                        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">科室</p>
+                        <p style="font-weight: 500;">${currentDept}</p>
+                    </div>
+                    <div style="background: white; padding: 12px; border-radius: 8px;">
+                        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">最佳分诊</p>
+                        <p style="font-weight: 500; color: var(--primary-color);">${currentPath.icon} ${currentPath.name}</p>
+                    </div>
+                    <div style="background: white; padding: 12px; border-radius: 8px;">
+                        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">隐藏风险</p>
+                        <p style="font-weight: 500; color: ${caseData.hiddenRisks.length > 0 ? 'var(--danger-color)' : 'var(--success-color)'};">${caseData.hiddenRisks.length}个</p>
+                    </div>
+                </div>
+                <div style="margin-top: 12px; background: white; padding: 12px; border-radius: 8px;">
+                    <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">分诊理由</p>
+                    <p style="line-height: 1.6;">${caseData.triageReason}</p>
+                </div>
+            </div>
+
+            <h3 style="margin-bottom: 16px;">📊 相似案例对比</h3>
+        `;
+
+        similarCases.forEach((sc, idx) => {
+            const scPath = GameLogic.getTriagePathInfo(sc.correctTriage);
+            const scDept = GameData.departments?.find(d => d.id === sc.department)?.name || sc.department;
+            const sameTriage = sc.correctTriage === caseData.correctTriage;
+            const sameDept = sc.department === caseData.department;
+
+            let borderColor = '';
+            let bgColor = '';
+            if (sameTriage && sameDept) {
+                borderColor = '#4caf50';
+                bgColor = '#e8f5e9';
+            } else if (sameDept && !sameTriage) {
+                borderColor = '#ff9800';
+                bgColor = '#fff3e0';
+            } else {
+                borderColor = '#9e9e9e';
+                bgColor = '#f5f5f5';
+            }
+
+            html += `
+                <div class="compare-case-card" style="background: ${bgColor}; padding: 16px; border-radius: 12px; margin-bottom: 16px; border-left: 4px solid ${borderColor};">
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+                        <div style="font-size: 36px;">${sc.avatar}</div>
+                        <div style="flex: 1;">
+                            <h4 style="margin-bottom: 4px;">${sc.name} · ${sc.age}岁 ${!sameTriage ? '<span style="font-size: 12px; background: #ff9800; color: white; padding: 2px 8px; border-radius: 4px; margin-left: 8px;">分诊路径不同</span>' : ''}</h4>
+                            <p style="color: var(--text-secondary); font-size: 13px;">${sc.subtitle}</p>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px;">
+                        <div style="background: white; padding: 10px; border-radius: 6px;">
+                            <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 2px;">项目</p>
+                            <p style="font-weight: 500; font-size: 13px;">${sc.project}</p>
+                        </div>
+                        <div style="background: white; padding: 10px; border-radius: 6px;">
+                            <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 2px;">科室</p>
+                            <p style="font-weight: 500; font-size: 13px;">${scDept}</p>
+                        </div>
+                        <div style="background: white; padding: 10px; border-radius: 6px;">
+                            <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 2px;">最佳分诊</p>
+                            <p style="font-weight: 500; font-size: 13px; color: ${sameTriage ? 'var(--success-color)' : 'var(--warning-color)'};">${scPath.icon} ${scPath.name}</p>
+                        </div>
+                        <div style="background: white; padding: 10px; border-radius: 6px;">
+                            <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 2px;">隐藏风险</p>
+                            <p style="font-weight: 500; font-size: 13px;">${sc.hiddenRisks.length}个</p>
+                        </div>
+                    </div>
+
+                    <div style="background: white; padding: 12px; border-radius: 6px; margin-bottom: 12px;">
+                        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">分诊理由</p>
+                        <p style="line-height: 1.6; font-size: 13px;">${sc.triageReason}</p>
+                    </div>
+
+                    ${!sameTriage ? `
+                    <div style="background: #fff8e1; padding: 12px; border-radius: 6px; border-left: 3px solid #ff9800;">
+                        <p style="font-size: 13px; font-weight: 500; color: #e65100; margin-bottom: 6px;">💡 分诊边界对比：</p>
+                        <p style="font-size: 13px; line-height: 1.6; color: var(--text-secondary);">
+                            ${sc.name}是<strong>${scPath.name}</strong>，而${caseData.name}是<strong>${currentPath.name}</strong>。
+                            ${sc.correctTriage === 'nurse' ? `**${sc.name}** 有明确的手术风险（${sc.hiddenRisks.map(r => r.clue).slice(0, 2).join('、')}），必须先做护士预检。` : ''}
+                            ${sc.correctTriage !== 'nurse' && caseData.correctTriage === 'nurse' ? `**${caseData.name}** 存在手术风险（${caseData.hiddenRisks.map(r => r.clue).slice(0, 2).join('、')}），需要先做术前检查；而${sc.name}风险较低，可以直接科室分诊。` : ''}
+                            ${sc.correctTriage === 'senior' ? `**${sc.name}** 诉求复杂或有纠纷风险，需要资深咨询师介入。` : ''}
+                            ${sc.correctTriage === 'dermatology' || sc.correctTriage === 'injection' ? `**${sc.name}** 是无创/微创项目，风险较低，可直接科室分诊。` : ''}
+                        </p>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+        });
+
+        compareEl.innerHTML = html;
+    },
+
     renderRanking: function() {
         const rankData = GameLogic.getRankings();
         const rankings = rankData.rankings;
@@ -1093,6 +1269,33 @@ const App = {
         document.getElementById('myTotalScore').textContent = rankData.totalScore;
         document.getElementById('myLastScore').textContent = rankData.lastScore > 0 ? rankData.lastScore : '--';
         document.getElementById('myCompletedCount').textContent = rankData.completedCount + '例';
+
+        const rankCompareBox = document.getElementById('rankCompareBox');
+        if (rankData.lastSession) {
+            rankCompareBox.classList.remove('hidden');
+            const { beforeRank, afterRank, rankChange, score } = rankData.lastSession;
+            
+            let changeText = '';
+            let changeClass = '';
+            if (rankChange > 0) {
+                changeText = `↑ 上升了 ${rankChange} 名`;
+                changeClass = 'up';
+            } else if (rankChange < 0) {
+                changeText = `↓ 下降了 ${Math.abs(rankChange)} 名`;
+                changeClass = 'down';
+            } else {
+                changeText = '排名不变';
+                changeClass = 'same';
+            }
+            
+            document.getElementById('beforeRank').textContent = `第 ${beforeRank} 名`;
+            document.getElementById('afterRank').textContent = `第 ${afterRank} 名`;
+            document.getElementById('sessionScore').textContent = `${score} 分`;
+            document.getElementById('rankChangeText').textContent = changeText;
+            document.getElementById('rankChangeText').className = `rank-change-display ${changeClass}`;
+        } else {
+            rankCompareBox.classList.add('hidden');
+        }
 
         const badgeEl = document.getElementById('rankChangeBadge');
         if (rankData.lastRank > 0 && rankData.rankChange !== 0) {

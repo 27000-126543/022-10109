@@ -102,6 +102,7 @@
                     <button class="tab-btn" data-tab="projects">项目信息卡</button>
                     <button class="tab-btn" data-tab="customer">顾客档案</button>
                     <button class="tab-btn" data-tab="suggestion">💡 面诊建议</button>
+                    <button class="tab-btn" data-tab="compare">🔄 案例对比</button>
                 </div>
                 <div class="profile-content">
                     <div id="doctors-tab" class="tab-content active">
@@ -118,6 +119,11 @@
                     <div id="suggestion-tab" class="tab-content">
                         <div id="suggestionContent" class="suggestion-content">
                             <p class="no-data">请先在案例大厅选择顾客，系统会为您推荐合适的面诊路径和医生</p>
+                        </div>
+                    </div>
+                    <div id="compare-tab" class="tab-content">
+                        <div id="compareContent" class="compare-content">
+                            <p class="no-data">请先在案例大厅选择顾客，系统会为您匹配相似案例进行对比学习</p>
                         </div>
                     </div>
                 </div>
@@ -236,6 +242,25 @@
                                 <span class="stat-label">已完成</span>
                                 <span id="myCompletedCount" class="stat-value">0</span>
                             </div>
+                        </div>
+                        <div id="rankCompareBox" class="rank-compare-box hidden">
+                            <h4 style="margin-bottom: 12px; color: var(--primary-color);">📈 本次训练名次变化</h4>
+                            <div class="rank-compare-content">
+                                <div class="rank-compare-item">
+                                    <span class="rank-compare-label">训练前</span>
+                                    <span id="beforeRank" class="rank-compare-value">--</span>
+                                </div>
+                                <div class="rank-compare-arrow">→</div>
+                                <div class="rank-compare-item">
+                                    <span class="rank-compare-label">训练后</span>
+                                    <span id="afterRank" class="rank-compare-value">--</span>
+                                </div>
+                                <div class="rank-compare-item">
+                                    <span class="rank-compare-label">本次得分</span>
+                                    <span id="sessionScore" class="rank-compare-value score">--</span>
+                                </div>
+                            </div>
+                            <div id="rankChangeText" class="rank-change-display" style="margin-top: 12px; text-align: center; font-weight: 500;"></div>
                         </div>
                         <div class="recent-scores">
                             <span class="recent-label">最近成绩：</span>

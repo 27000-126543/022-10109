@@ -1811,3 +1811,137 @@ body {
         font-size: 40px;
     }
 }
+
+.rank-compare-box {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+    border: 1px solid var(--primary-light);
+}
+
+.rank-compare-box.hidden {
+    display: none;
+}
+
+.rank-compare-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.rank-compare-item {
+    text-align: center;
+    flex: 1;
+    min-width: 80px;
+}
+
+.rank-compare-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+
+.rank-compare-value {
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.rank-compare-value.score {
+    color: var(--success-color);
+}
+
+.rank-compare-arrow {
+    font-size: 24px;
+    color: var(--text-light);
+    font-weight: bold;
+}
+
+.rank-change-display {
+    font-size: 16px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: var(--bg-secondary);
+}
+
+.rank-change-display.up {
+    background: #e8f5e9;
+    color: var(--success-color);
+}
+
+.rank-change-display.down {
+    background: #ffebee;
+    color: var(--danger-color);
+}
+
+.rank-change-display.same {
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+}
+
+.compare-content {
+    padding: 8px 0;
+}
+
+.compare-section {
+    margin-bottom: 20px;
+}
+
+.compare-current-case {
+    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    border: 2px solid var(--primary-color);
+}
+
+.compare-case-card {
+    padding: 16px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+    border-left: 4px solid #9e9e9e;
+}
+
+.weak-point-tag {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    margin: 4px 4px 4px 0;
+    background: #f5f5f5;
+    color: var(--text-primary);
+}
+
+.suggested-order-section {
+    background: #fff8e1;
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    border-left: 4px solid var(--warning-color);
+}
+
+.pitfall-guide-section {
+    background: #ffebee;
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    border-left: 4px solid var(--danger-color);
+}
+
+.weak-points-section {
+    background: #f5f5f5;
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.compare-content .no-data {
+    text-align: center;
+    color: var(--text-light);
+    padding: 40px 20px;
+}
