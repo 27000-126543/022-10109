@@ -475,7 +475,7 @@ const App = {
         GameState.totalScore = newTotal;
         this.updateUserInfo();
 
-        GameLogic.saveCompletedCase(caseData.id, totalScore);
+        GameLogic.saveCompletedCase(caseData.id, totalScore, caseData, analysis, selectedTriage);
 
         const isWrongCase = GameLogic.autoSaveWrongCase(caseData, selectedTriage, askedQuestions, revealedRisks, scores, analysis);
         this.renderWrongList();
@@ -619,30 +619,55 @@ const App = {
         const roadmap = GameLogic.getLearningRoadmap();
         if (roadmap) {
             roadmapHtml = `<div class="learning-roadmap" style="background: linear-gradient(135deg, #f3e5f5 0%, #e8eaf6 100%); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #ce93d8;">
-                <h3 style="margin-bottom: 16px; color: #6a1b9a;">🗺️ 学习路线视图</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 13px;">按薄弱点归类，重练后有改善的案例会标记 ✅</p>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">`;
-
+                <h3 style="margin-bottom: 8px; color: #6a1b9a;">🗺️ 个人成长档案</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 13px;">每个薄弱点独立追踪，案例练对后仍保留已改善记录。点击薄弱点可展开查看明细。</p>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">`;
+            
             Object.keys(roadmap).forEach(key => {
                 const cat = roadmap[key];
                 if (cat.total === 0) return;
                 const pct = cat.total > 0 ? Math.round((cat.improved / cat.total) * 100) : 0;
                 const barColor = pct >= 80 ? '#4caf50' : pct >= 50 ? '#ff9800' : '#f44336';
-                roadmapHtml += `<div style="background: white; padding: 16px; border-radius: 10px; border-left: 4px solid ${barColor};">
-                    <div style="font-size: 24px; margin-bottom: 8px;">${cat.icon}</div>
-                    <h4 style="margin-bottom: 6px;">${cat.label}</h4>
-                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 8px;">${cat.total}个案例 · ${cat.improved}个已改善</p>
-                    <div style="background: #f5f5f5; border-radius: 4px; height: 8px; overflow: hidden;">
-                        <div style="background: ${barColor}; height: 100%; width: ${pct}%; border-radius: 4px; transition: width 0.3s;"></div>
+                roadmapHtml += `<div class="roadmap-card" data-roadmap-key="${key}" style="background: white; padding: 16px; border-radius: 10px; border-left: 4px solid ${barColor}; cursor: pointer;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <span style="font-size: 24px;">${cat.icon}</span>
+                        <h4 style="margin: 0; flex: 1;">${cat.label}</h4>
+                        <span style="font-size: 12px; font-weight: 700; color: ${barColor};">${cat.improved}/${cat.total} 已改善</span>
                     </div>
-                    <p style="font-size: 12px; color: ${barColor}; margin-top: 4px; font-weight: 600;">改善率 ${pct}%</p>
-                    <div style="margin-top: 8px;">
-                        ${cat.items.slice(0, 3).map(item => `<span style="font-size: 12px; background: ${item._improved ? '#e8f5e9' : '#ffebee'}; color: ${item._improved ? '#2e7d32' : '#c62828'}; padding: 2px 8px; border-radius: 10px; margin: 2px; display: inline-block;">${item._improved ? '✅' : '❌'} ${item.caseName}</span>`).join('')}
+                    <div style="background: #f5f5f5; border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 6px;">
+                        <div style="background: ${barColor}; height: 100%; width: ${pct}%; border-radius: 4px;"></div>
+                    </div>
+                    <p style="font-size: 12px; color: ${barColor}; margin: 0 0 10px 0; font-weight: 600;">改善率 ${pct}%</p>
+                    <div class="roadmap-detail" style="display: none; border-top: 1px solid #eee; padding-top: 10px; max-height: 200px; overflow-y: auto;">
+                        ${cat.items.map(item => {
+                            const delta = item.improved && item.improvedScore ? ` (+${item.improvedScore - item.originalScore}分)` : '';
+                            return `<div style="padding: 8px; background: ${item.improved ? '#f1f8e9' : '#ffebee'}; border-radius: 6px; margin-bottom: 6px; font-size: 12px; line-height: 1.6;">
+                                <div style="display: flex; justify-content: space-between;">
+                                    <strong style="color: ${item.improved ? '#2e7d32' : '#c62828'};">${item.improved ? '✅' : '❌'} ${item.caseName}</strong>
+                                    <span style="color: var(--text-light);">${item.caseProject}</span>
+                                </div>
+                                <div style="color: var(--text-secondary); margin-top: 2px;">
+                                    首次出错：${item.firstWrong || '-'} ｜ 最近重练：${item.lastPractice || '-'}${delta}
+                                </div>
+                                ${item.improved ? '<div style="color: #2e7d32; margin-top: 2px;">已补上风险和追问 ✓</div>' : '<div style="color: #c62828; margin-top: 2px;">点击「重新练习」补齐薄弱点</div>'}
+                            </div>`;
+                        }).join('')}
                     </div>
                 </div>`;
             });
-
+            
             roadmapHtml += `</div></div>`;
+
+            setTimeout(() => {
+                document.querySelectorAll('.roadmap-card').forEach(card => {
+                    card.addEventListener('click', () => {
+                        const detail = card.querySelector('.roadmap-detail');
+                        if (detail) {
+                            detail.style.display = detail.style.display === 'none' ? 'block' : 'none';
+                        }
+                    });
+                });
+            }, 50);
         }
 
         wrongListEl.innerHTML = roadmapHtml + wrongAnswers.map(wrong => {
@@ -1220,11 +1245,17 @@ const App = {
             let compareInsight = '';
             if (!sameTriage) {
                 if (sc.correctTriage === 'nurse') {
-                    compareInsight = `<strong>${sc.name}</strong>需要先护士预检，因为存在手术风险（${sc.hiddenRisks.filter(r=>r.severity==='danger').map(r=>r.clue).slice(0,2).join('、')}），必须先做术前检查。`;
+                    compareInsight = `<strong>${sc.name}</strong>需要先护士预检，因为存在明确的手术风险（${sc.hiddenRisks.filter(r=>r.severity==='danger').map(r=>r.clue).slice(0,2).join('、')}），必须先做术前检查，医生不能直接接诊。`;
                 } else if (caseData.correctTriage === 'nurse') {
-                    compareInsight = `<strong>${caseData.name}</strong>有手术风险需先预检，而<strong>${sc.name}</strong>风险较低可直接科室分诊。`;
+                    compareInsight = `<strong>${caseData.name}</strong>存在手术风险需先护士预检做基础检查，而<strong>${sc.name}</strong>风险较低可直接科室分诊。`;
                 } else if (sc.correctTriage === 'senior') {
-                    compareInsight = `<strong>${sc.name}</strong>诉求复杂或纠纷风险高，需要资深咨询师先介入评估。`;
+                    const seniorReasons = [];
+                    if (sc.budget && (sc.budget.includes('万') || sc.budget.includes('5') || sc.budget.includes('10'))) seniorReasons.push('预算高，方案设计复杂');
+                    if (sc.hiddenRisks.length >= 2) seniorReasons.push(`有${sc.hiddenRisks.length}个风险点需要综合评估`);
+                    if (sc.tags && sc.tags.some(t => t.includes('纠纷') || t.includes('复杂') || t.includes('高期望'))) seniorReasons.push('顾客期望值高或有纠纷隐患');
+                    compareInsight = `👩‍🏫 <strong>带教老师讲解：</strong>为什么<strong>${sc.name}</strong>不能直接进${GameLogic.getDeptName(sc.department)}，而要先找<strong>资深咨询师</strong>？<br/><br/>因为这类案例存在「${seniorReasons.join('」「') || '需求复杂、风险多' }」等情况。直接推给医生，医生会花大量时间做方案梳理和风险评估，挤占真正面诊的时间。资深咨询师先介入可以：<br/>• 梳理清楚顾客的真实诉求，避免方案走偏<br/>• 提前识别所有禁忌症和风险点，做好预案<br/>• 评估预算匹配度，避免浪费医生时间<br/>• 如果有纠纷隐患，提前做好沟通铺垫，降低投诉率<br/>这就是分诊的"漏斗原理"——越复杂的案例，越需要资深的人先过滤。`;
+                } else if (caseData.correctTriage === 'senior') {
+                    compareInsight = `👩‍🏫 <strong>带教老师讲解：</strong>当前案例<strong>${caseData.name}</strong>比较复杂，需要资深咨询师先做方案梳理和风险评估；而<strong>${sc.name}</strong>情况相对简单，可直接进入${GameLogic.getDeptName(sc.department)}。`;
                 } else {
                     compareInsight = `<strong>${sc.name}</strong>是无创/微创项目，风险较低，可直接${scPath.name}分诊。`;
                 }
@@ -1377,26 +1408,82 @@ const App = {
         }
 
         const trendEl = document.getElementById('trainingTrend');
-        if (rankData.rankHistory && rankData.rankHistory.length > 0) {
+        const allCompleted = GameLogic.getCompletedCases();
+        if (rankData.rankHistory && rankData.rankHistory.length > 0 && allCompleted.length > 0) {
             trendEl.classList.remove('hidden');
             const history = rankData.rankHistory.slice(0, 5);
             trendEl.innerHTML = `
-                <h4 style="margin-bottom: 12px; color: var(--primary-color);">📈 最近训练趋势</h4>
+                <h4 style="margin-bottom: 12px; color: var(--primary-color);">📈 最近训练趋势 <span style="font-size: 12px; font-weight: 400; color: var(--text-secondary);">（点击查看明细）</span></h4>
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                     ${history.map((h, i) => {
                         let changeIcon = '', changeColor = '';
                         if (h.rankChange > 0) { changeIcon = '↑'; changeColor = '#2e7d32'; }
                         else if (h.rankChange < 0) { changeIcon = '↓'; changeColor = '#c62828'; }
                         else { changeIcon = '→'; changeColor = '#757575'; }
-                        return `<div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: ${i === 0 ? '#e3f2fd' : 'white'}; border-radius: 8px; ${i === 0 ? 'border: 1px solid var(--primary-light);' : ''}">
+                        const session = allCompleted[i];
+                        const caseName = session?.caseName || '未知案例';
+                        const caseProject = session?.caseProject || '';
+                        return `<div class="trend-item" data-history-index="${i}" style="cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: ${i === 0 ? '#e3f2fd' : 'white'}; border-radius: 8px; ${i === 0 ? 'border: 1px solid var(--primary-light);' : 'border: 1px solid transparent;'} transition: all 0.2s;">
                             <span style="font-size: 12px; color: var(--text-light); min-width: 70px;">${h.date}</span>
-                            <span style="font-size: 13px; font-weight: 600; min-width: 50px;">${h.score}分</span>
-                            <span style="font-size: 12px; color: var(--text-secondary);">第${h.beforeRank}名 ${changeIcon} 第${h.afterRank}名</span>
-                            <span style="font-size: 12px; color: ${changeColor}; font-weight: 600; margin-left: auto;">${h.rankChange > 0 ? '↑' + h.rankChange : h.rankChange < 0 ? '↓' + Math.abs(h.rankChange) : '不变'}</span>
+                            <span style="font-size: 13px; flex: 1;">
+                                <strong>${caseName}</strong>
+                                ${caseProject ? `<span style="color: var(--text-light); font-size: 12px; margin-left: 4px;">· ${caseProject}</span>` : ''}
+                            </span>
+                            <span style="font-size: 13px; font-weight: 600; min-width: 50px; text-align: right;">${h.score}分</span>
+                            <span style="font-size: 12px; color: ${changeColor}; font-weight: 600;">${h.rankChange > 0 ? '↑' + h.rankChange : h.rankChange < 0 ? '↓' + Math.abs(h.rankChange) : '→'}</span>
                         </div>`;
                     }).join('')}
                 </div>
             `;
+
+            setTimeout(() => {
+                const trendItems = trendEl.querySelectorAll('.trend-item');
+                trendItems.forEach(item => {
+                    item.addEventListener('click', (e) => {
+                        const idx = parseInt(item.dataset.historyIndex);
+                        const session = allCompleted[idx];
+                        if (!session) return;
+                        let html = `
+                            <h3 style="margin-bottom: 16px; color: var(--primary-color);">${session.caseName || '训练明细'} - ${session.date}</h3>
+                            <div style="background: #f5f5f5; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+                                    <div><strong>案例：</strong>${session.caseName || '-'}</div>
+                                    <div><strong>项目：</strong>${session.caseProject || '-'}</div>
+                                    <div><strong>得分：</strong>${session.score}分</div>
+                                    <div><strong>总分：</strong>${session.totalScore || session.score}/${session.maxScore || 100}分</div>
+                                    <div><strong>分诊：</strong>${session.triageCorrect ? '✅ 正确' : '❌ 错误'}</div>
+                                    <div><strong>提问数：</strong>${session.askedCount || 0}个</div>
+                                    <div><strong>高危漏失：</strong>${session.dangerMissed || 0}个</div>
+                                    <div><strong>中危漏失：</strong>${session.warningMissed || 0}个</div>
+                                    <div><strong>训练前排名：</strong>第${session.beforeRank || '-'}名</div>
+                                    <div><strong>训练后排名：</strong>第${session.afterRank || '-'}名</div>
+                                </div>
+                                <div style="margin-top: 12px; padding: 10px; background: white; border-radius: 6px; border-left: 4px solid ${session.rankChange > 0 ? '#4caf50' : session.rankChange < 0 ? '#f44336' : '#9e9e9e'};">
+                                    <strong>名次变化：</strong>${session.rankChange > 0 ? '↑ 上升了 ' + session.rankChange + ' 名' : session.rankChange < 0 ? '↓ 下降了 ' + Math.abs(session.rankChange) + ' 名' : '排名不变'}
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <button class="btn btn-primary" onclick="App.practiceWrongCase('${session.caseId}'); App.closeModal();">🔄 重新练习该案例</button>
+                        `;
+                        if (session.isWrongCase) {
+                            html += `<button class="btn btn-secondary" onclick="App.switchModule('review'); App.closeModal();">📚 去错题复盘查看</button>`;
+                        } else {
+                            html += `<button class="btn btn-secondary" onclick="App.switchModule('review'); App.closeModal();">📚 查看成长档案</button>`;
+                        }
+                        if (session.caseId) {
+                            html += `<button class="btn" style="background: var(--info-color); color: white;" onclick="App.startCase(GameLogic.getCaseById('${session.caseId}')); App.closeModal();">👁️ 从情景对话开始重练</button>`;
+                        }
+                        html += `</div>`;
+                        App.showModal('训练明细', html);
+                    });
+                    item.addEventListener('mouseenter', () => { item.style.background = '#e8eaf6'; item.style.border = '1px solid var(--primary-light)'; });
+                    item.addEventListener('mouseleave', () => {
+                        const idx = parseInt(item.dataset.historyIndex);
+                        if (idx === 0) { item.style.background = '#e3f2fd'; item.style.border = '1px solid var(--primary-light)'; }
+                        else { item.style.background = 'white'; item.style.border = '1px solid transparent'; }
+                    });
+                });
+            }, 50);
         } else {
             trendEl.classList.add('hidden');
         }

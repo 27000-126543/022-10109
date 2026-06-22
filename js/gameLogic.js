@@ -741,19 +741,30 @@ const GameLogic = {
         localStorage.setItem('lastScore', score.toString());
     },
 
-    saveCompletedCase: function(caseId, score) {
+    saveCompletedCase: function(caseId, score, caseData, analysis, selectedTriage) {
         const beforeRank = this.getBeforeRank();
         const afterRank = this.getMyRanking();
         
         const completed = JSON.parse(localStorage.getItem('completedCases') || '[]');
         const caseRecord = {
             caseId,
+            caseName: caseData?.name || '',
+            caseProject: caseData?.project || '',
+            caseSubtitle: caseData?.subtitle || '',
             score,
             timestamp: new Date().toISOString(),
             date: new Date().toLocaleDateString('zh-CN'),
             beforeRank: beforeRank,
             afterRank: afterRank,
-            rankChange: beforeRank - afterRank
+            rankChange: beforeRank - afterRank,
+            isWrongCase: analysis?.isWrongCase || false,
+            triageCorrect: selectedTriage === caseData?.correctTriage,
+            totalScore: analysis?.totalScore || score,
+            maxScore: analysis?.maxScore || 100,
+            weakPoints: analysis?.weakPoints || [],
+            dangerMissed: analysis?.dangerMissed || 0,
+            warningMissed: analysis?.warningMissed || 0,
+            askedCount: analysis?.suggestedQuestionOrder?.filter(q => q.asked).length || 0
         };
         completed.unshift(caseRecord);
         
@@ -763,8 +774,130 @@ const GameLogic = {
         
         this.saveLastScore(score);
         this.saveLastSessionRank(beforeRank, afterRank, score);
+        this.saveGrowthRecord(caseId, caseData, analysis, selectedTriage, score);
         
         return completed;
+    },
+    
+    saveGrowthRecord: function(caseId, caseData, analysis, selectedTriage, score) {
+        const growthRecords = JSON.parse(localStorage.getItem('growthRecords') || '{}');
+        
+        const triageCorrect = selectedTriage === caseData?.correctTriage;
+        const riskPct = analysis ? Math.round((analysis.totalScore / analysis.maxScore) * 100) : 0;
+        const riskOk = analysis ? (analysis.dangerMissed === 0) : true;
+        const askedCount = analysis?.suggestedQuestionOrder?.filter(q => q.asked).length || 0;
+        const depthOk = askedCount >= 6;
+        
+        if (!growthRecords[caseId]) {
+            growthRecords[caseId] = {
+                caseId,
+                caseName: caseData?.name || '',
+                caseProject: caseData?.project || '',
+                caseSubtitle: caseData?.subtitle || '',
+                createdAt: new Date().toISOString(),
+                weakPointHistory: {
+                    triage: [],
+                    risk: [],
+                    depth: []
+                }
+            };
+        }
+        
+        const rec = growthRecords[caseId];
+        
+        const timestamp = new Date().toISOString();
+        const date = new Date().toLocaleDateString('zh-CN');
+        
+        if (!triageCorrect) {
+            rec.weakPointHistory.triage.push({
+                timestamp, date,
+                score,
+                selectedTriage,
+                correctTriage: caseData?.correctTriage,
+                improved: false
+            });
+        } else if (rec.weakPointHistory.triage.length > 0) {
+            const last = rec.weakPointHistory.triage[rec.weakPointHistory.triage.length - 1];
+            if (!last.improved) {
+                last.improved = true;
+                last.improvedAt = timestamp;
+                last.improvedScore = score;
+            }
+        }
+        
+        if (!riskOk || (analysis && analysis.dangerMissed > 0)) {
+            rec.weakPointHistory.risk.push({
+                timestamp, date,
+                score,
+                dangerMissed: analysis?.dangerMissed || 0,
+                warningMissed: analysis?.warningMissed || 0,
+                improved: false
+            });
+        } else if (rec.weakPointHistory.risk.length > 0) {
+            const last = rec.weakPointHistory.risk[rec.weakPointHistory.risk.length - 1];
+            if (!last.improved) {
+                last.improved = true;
+                last.improvedAt = timestamp;
+                last.improvedScore = score;
+            }
+        }
+        
+        if (!depthOk) {
+            rec.weakPointHistory.depth.push({
+                timestamp, date,
+                score,
+                askedCount,
+                improved: false
+            });
+        } else if (rec.weakPointHistory.depth.length > 0) {
+            const last = rec.weakPointHistory.depth[rec.weakPointHistory.depth.length - 1];
+            if (!last.improved) {
+                last.improved = true;
+                last.improvedAt = timestamp;
+                last.improvedScore = score;
+            }
+        }
+        
+        growthRecords[caseId] = rec;
+        localStorage.setItem('growthRecords', JSON.stringify(growthRecords));
+        return growthRecords;
+    },
+    
+    getGrowthRecords: function() {
+        return JSON.parse(localStorage.getItem('growthRecords') || '{}');
+    },
+    
+    getLearningRoadmap: function() {
+        const growthRecords = this.getGrowthRecords();
+        const categories = {
+            triage: { label: '分诊决策', icon: '🎯', items: [], improved: 0, total: 0 },
+            risk: { label: '风险识别', icon: '⚠️', items: [], improved: 0, total: 0 },
+            depth: { label: '追问完整度', icon: '📝', items: [], improved: 0, total: 0 }
+        };
+        
+        Object.values(growthRecords).forEach(rec => {
+            ['triage', 'risk', 'depth'].forEach(type => {
+                const history = rec.weakPointHistory[type];
+                if (history.length > 0) {
+                    categories[type].total++;
+                    const lastAttempt = history[history.length - 1];
+                    const isImproved = lastAttempt.improved === true;
+                    if (isImproved) categories[type].improved++;
+                    categories[type].items.push({
+                        caseId: rec.caseId,
+                        caseName: rec.caseName,
+                        caseProject: rec.caseProject,
+                        firstWrong: history[0]?.date || '',
+                        lastPractice: lastAttempt?.date || '',
+                        improved: isImproved,
+                        improvedScore: lastAttempt?.improvedScore || 0,
+                        originalScore: history[0]?.score || 0
+                    });
+                }
+            });
+        });
+        
+        return categories;
     },
 
     getCompletedCases: function() {
